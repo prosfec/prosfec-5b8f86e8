@@ -65,7 +65,7 @@ interface Desconto { pct: number; detalhe: string; maximo?: number }
 interface Usina {
   nome: string; consumoMinimo: number; faturaMinima?: number;
   placa: { aceita: false } | { aceita: true; excedenteMinimo: number };
-  fatura: string; regras: string;
+  fatura: string; regras: string; serasa: string; tarifa: "com" | "sem";
   disponibilidade?: Partial<Record<DistribuidoraId, Disponibilidade>>;
   desconto: (d: DistribuidoraId, consumo: number) => Desconto | null;
 }
@@ -137,39 +137,47 @@ const USINA_102: Partial<Record<DistribuidoraId, L102[]>> = {
 
 export const USINAS: Usina[] = [
   {
-    nome: "Usina 25", consumoMinimo: 800, placa: { aceita: true, excedenteMinimo: 2000 }, fatura: "Fatura única com portabilidade",
+    nome: "Usina 25", serasa: "Consulta Serasa", tarifa: "sem", consumoMinimo: 800, placa: { aceita: true, excedenteMinimo: 2000 }, fatura: "Fatura única com portabilidade",
     regras: "Fatura única, com portabilidade de titularidade feita diretamente junto à distribuidora; o cliente não pode ter faturas em atraso. Após a portabilidade, paga à distribuidora apenas os dias proporcionais e passa ao novo modelo. Desconto fixo de 20% (não muda com bandeira tarifária) sobre a tarifa SEM impostos. Consulta Serasa. Comissão pela média dos últimos 12 meses.",
     desconto: d => (["copel", "energisa-ss", "cpfl-paulista"] as DistribuidoraId[]).includes(d) ? { pct: 20, detalhe: "Desconto fixo para todas as distribuidoras atendidas" } : null,
   },
   {
-    nome: "Usina 26", consumoMinimo: 260, faturaMinima: 300, placa: { aceita: true, excedenteMinimo: 1000 }, fatura: "Duas faturas (GD padrão)",
+    nome: "Usina 26", serasa: "Consulta Serasa", tarifa: "com", consumoMinimo: 260, faturaMinima: 300, placa: { aceita: true, excedenteMinimo: 1000 }, fatura: "Duas faturas (GD padrão)",
     regras: "Modelo GD padrão com duas faturas: taxas mínimas pagas à distribuidora e energia com desconto paga à usina. Consumo mínimo de 260 kWh na fatura atual e fatura mínima de R$ 300,00; histórico avaliado sem rigidez absoluta. Onboarding com duas ligações (usina e BM Energia). Desconto fixo (não muda com bandeira tarifária) sobre a tarifa COM impostos. Consulta Serasa. Comissão pela média dos últimos 12 meses.",
     desconto: (d, c) => { const t = USINA_26[d]; return t ? { pct: faixa(c, [1000, 3001], t), detalhe: "Desconto pela faixa de consumo (260–999 / 1.000–3.000 / acima de 3.000 kWh)" } : null; },
   },
-  { nome: "Usina 28", consumoMinimo: 200, placa: { aceita: false }, fatura: "Fatura única sem portabilidade", regras: REGRAS_28, desconto: desconto28 },
+  { nome: "Usina 28", serasa: "Consulta Serasa/SPC e análise jurídica", tarifa: "com", consumoMinimo: 200, placa: { aceita: false }, fatura: "Fatura única sem portabilidade", regras: REGRAS_28, desconto: desconto28 },
   {
-    nome: "Usina 102", consumoMinimo: 150, placa: { aceita: true, excedenteMinimo: 200 }, fatura: "Flexível (única ou duas faturas)",
+    nome: "Usina 102", serasa: "Consulta SPC/Serasa", tarifa: "sem", consumoMinimo: 150, placa: { aceita: true, excedenteMinimo: 200 }, fatura: "Flexível (única ou duas faturas)",
     regras: "Modelo flexível: fatura única ou duas faturas, com ou sem fidelidade; o desconto varia conforme consumo, faturamento e contrato. Aviso prévio de 120 ou 180 dias conforme a modalidade. Desconto fixo (não muda com bandeira tarifária) sobre a tarifa SEM impostos. Consulta SPC/Serasa. Comissão pela média dos últimos 12 meses.",
     desconto: (d, c) => { const t = USINA_102[d]; if (!t) return null; const [pct, maximo, detalhe] = faixa(c, [1000, 5001], t); return { pct, maximo, detalhe }; },
   },
   {
-    nome: "Usina 114", consumoMinimo: 350, placa: { aceita: false }, fatura: "Duas faturas",
+    nome: "Usina 114", serasa: "Análise de crédito Serasa", tarifa: "sem", consumoMinimo: 350, placa: { aceita: false }, fatura: "Duas faturas",
     regras: "Duas faturas: taxas mínimas (distribuição e iluminação pública) pagas à distribuidora e energia injetada com desconto paga à usina. Sem fidelidade. Desconto fixo (não muda com bandeira tarifária) sobre a tarifa SEM impostos. Possui análise de crédito Serasa. Comissão pela média dos últimos 12 meses.",
     desconto: d => { const pct = USINA_114[d]; return pct ? { pct, detalhe: "Desconto fixo sem fidelidade" } : null; },
   },
   {
-    nome: "Usina 120", consumoMinimo: 100, placa: { aceita: false }, fatura: "Duas faturas",
+    nome: "Usina 120", serasa: "Análise de crédito Serasa", tarifa: "sem", consumoMinimo: 100, placa: { aceita: false }, fatura: "Duas faturas",
     regras: "Duas faturas: taxas mínimas (distribuição e iluminação pública) pagas à distribuidora e energia injetada com desconto paga à usina. Sem fidelidade. Desconto fixo (não muda com bandeira tarifária) sobre a tarifa SEM impostos. Possui análise de crédito Serasa. Comissão pela média dos últimos 12 meses.",
     disponibilidade: Object.fromEntries(Object.entries(USINA_120).map(([d, v]) => [d, v[1]])),
     desconto: d => { const t = USINA_120[d]; return t ? { pct: t[0], detalhe: `Desconto máximo sem fidelidade · disponibilidade ${t[1].toLowerCase()}` } : null; },
   },
-  { nome: "Usina 121", consumoMinimo: 200, placa: { aceita: false }, fatura: "Fatura única sem portabilidade", regras: REGRAS_28, desconto: desconto121 },
+  { nome: "Usina 121", serasa: "Consulta Serasa/SPC e análise jurídica", tarifa: "com", consumoMinimo: 200, placa: { aceita: false }, fatura: "Fatura única sem portabilidade", regras: REGRAS_28, desconto: desconto121 },
 ];
 
 export interface PerfilLeadUsina { distribuidora: DistribuidoraId | null; consumoKwh: number; possuiPlaca: boolean; valorFatura?: number }
 export interface UsinaCompativel {
   nome: string; desconto: number; descontoMaximo: number; detalhe: string; fatura: string;
-  disponibilidade: Disponibilidade | null; sobAnalise: boolean; regras: string;
+  disponibilidade: Disponibilidade | null; sobAnalise: boolean; regras: string; condicoes: CondicoesUsina;
+}
+/** Os 6 blocos visuais das regras operacionais exibidos ao assessor. */
+export interface CondicoesUsina { fatura: string; mensalidade: string; valorMinimo: string; serasa: string; placaSolar: string; regraTarifaria: string }
+const kwh = (n: number) => `${n.toLocaleString("pt-BR")} kWh`;
+function condicoesDe(u: Usina, sobAnalise: boolean): CondicoesUsina {
+  const minimo = `Consumo mín. ${kwh(u.consumoMinimo)}${u.faturaMinima ? ` · fatura mín. R$ ${u.faturaMinima.toFixed(2).replace(".", ",")}` : ""}`;
+  const placa = u.placa.aceita ? `Atende · excedente acima de ${kwh(u.placa.excedenteMinimo)}${sobAnalise ? " (sob análise)" : ""}` : "Não atende";
+  return { fatura: u.fatura, mensalidade: "Conforme consumo", valorMinimo: minimo, serasa: u.serasa, placaSolar: placa, regraTarifaria: `Desconto fixo na bandeira tarifária · tarifa ${u.tarifa === "com" ? "COM" : "SEM"} impostos` };
 }
 export interface UsinaRecusada { nome: string; motivo: string }
 
@@ -191,7 +199,7 @@ export function recomendarUsinas(perfil: PerfilLeadUsina): { compativeis: UsinaC
     if (u.faturaMinima && perfil.valorFatura && perfil.valorFatura > 0 && perfil.valorFatura < u.faturaMinima) { recusadas.push({ nome: u.nome, motivo: `Fatura mínima de R$ ${u.faturaMinima.toFixed(2).replace(".", ",")}` }); continue; }
     compativeis.push({
       nome: u.nome, desconto: desc.pct, descontoMaximo: Math.max(desc.pct, desc.maximo ?? desc.pct), detalhe: desc.detalhe, fatura: u.fatura,
-      disponibilidade: u.disponibilidade?.[perfil.distribuidora] ?? null, sobAnalise: perfil.possuiPlaca, regras: u.regras,
+      disponibilidade: u.disponibilidade?.[perfil.distribuidora] ?? null, sobAnalise: perfil.possuiPlaca, regras: u.regras, condicoes: condicoesDe(u, perfil.possuiPlaca),
     });
   }
   compativeis.sort((a, b) => b.desconto - a.desconto || (b.disponibilidade ? PESO_DISP[b.disponibilidade] : 2) - (a.disponibilidade ? PESO_DISP[a.disponibilidade] : 2) || a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));

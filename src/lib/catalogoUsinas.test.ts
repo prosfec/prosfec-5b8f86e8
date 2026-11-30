@@ -60,3 +60,15 @@ describe("Usina 121 — Equatorial GO", () => {
     expect(compativeis.find(u => u.nome === "Usina 28")?.desconto).toBe(20);
   });
 });
+
+describe("condições visuais da usina", () => {
+  it("monta os 6 blocos com mensalidade conforme consumo", () => {
+    const u = recomendarUsinas({ distribuidora: "cemig", consumoKwh: 500, possuiPlaca: false }).compativeis.find(x => x.nome === "Usina 28")!;
+    expect(u.condicoes).toEqual({ fatura: "Fatura única sem portabilidade", mensalidade: "Conforme consumo", valorMinimo: "Consumo mín. 200 kWh", serasa: "Consulta Serasa/SPC e análise jurídica", placaSolar: "Não atende", regraTarifaria: "Desconto fixo na bandeira tarifária · tarifa COM impostos" });
+  });
+  it("informa excedente mínimo quando a usina atende placa solar", () => {
+    const u = recomendarUsinas({ distribuidora: "cemig", consumoKwh: 1500, possuiPlaca: true }).compativeis.find(x => x.nome === "Usina 26")!;
+    expect(u.condicoes.placaSolar).toBe("Atende · excedente acima de 1.000 kWh (sob análise)");
+    expect(u.condicoes.valorMinimo).toBe("Consumo mín. 260 kWh · fatura mín. R$ 300,00");
+  });
+});

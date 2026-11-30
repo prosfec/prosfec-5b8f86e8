@@ -2264,3 +2264,18 @@ select option {
 .cotacao-evento-status-respondida, .cotacao-evento-status-concluida { background: var(--color-simulation-selected); color: var(--color-simulation-action); }
 .cotacao-evento .cotacao-evento-montar { width: 100%; min-height: 44px; height: auto; white-space: normal; background: var(--color-simulation-action); color: var(--color-simulation-on-action); font-size: 12px; font-weight: 700; border-radius: 6px; }
 .cotacao-evento .cotacao-evento-montar:hover { background: var(--color-simulation-action); filter: brightness(.95); }
+
+/* Grade de condições da usina (Fintech Premium) */
+.condicoes-usina { margin: 14px 0; border: 1px solid var(--color-simulation-border); border-radius: 10px; background: var(--color-simulation-ground); overflow: hidden; }
+.condicoes-usina-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--color-simulation-border); background: var(--color-simulation-surface); }
+.condicoes-usina-head span { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-simulation-action); }
+.condicoes-usina-head em { font-style: normal; font-size: 11px; font-weight: 700; color: var(--color-simulation-muted); overflow-wrap: anywhere; }
+.condicoes-usina-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--color-simulation-border); }
+.condicoes-usina-item { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; background: var(--color-simulation-ground); min-width: 0; }
+.condicoes-usina-icone { flex-shrink: 0; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; color: var(--color-simulation-action); background: color-mix(in oklab, var(--color-simulation-action) 12%, transparent); border: 1px solid color-mix(in oklab, var(--color-simulation-action) 22%, transparent); }
+.condicoes-usina-item dt { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-simulation-muted); }
+.condicoes-usina-item dd { margin-top: 3px; font-size: 13px; font-weight: 700; line-height: 1.35; color: var(--color-simulation-ink); overflow-wrap: anywhere; }
+.condicoes-usina-obs { display: flex; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--color-simulation-border); background: var(--color-simulation-surface); color: var(--color-simulation-action); font-size: 12px; }
+.condicoes-usina-obs strong { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-simulation-muted); }
+.condicoes-usina-obs p { margin-top: 3px; color: var(--color-simulation-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .condicoes-usina-grid { grid-template-columns: minmax(0, 1fr); } }

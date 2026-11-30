@@ -4,6 +4,7 @@ import { Button } from "./ui/button";
 import { pendenciasFichaSolar, pendenciasSolicitacaoSolar, urlPdfSegura, type LeadSolar, type OfertaEnergia } from "../lib/validacaoFichaSolar";
 import { escolherPropostaEnergia, excluirSimulacaoEnergia, solicitarCotacaoEnergia } from "../lib/simulacoesEnergia";
 import { baixarPropostaSolar } from "../lib/downloadPropostaSolar";
+import { GradeCondicoesUsina } from "./GradeCondicoesUsina";
 
 export function CardPropostasChatEnergia({ lead, ofertaIds, assessor = false, autor = "Assessor", pacoteId, mesa = false, onUpdated }: { lead: LeadSolar; ofertaIds: unknown; assessor?: boolean; pacoteId?: string; mesa?: boolean; autor?: string; onUpdated: (lead: LeadSolar) => void }) {
   const [saving, setSaving] = useState("");
@@ -49,7 +50,7 @@ export function CardPropostasChatEnergia({ lead, ofertaIds, assessor = false, au
           {typeof o.locacao === "string" && o.locacao && <div><span>Locação mensal</span><strong>{o.locacao.includes("R$") ? o.locacao : `R$ ${o.locacao}`}</strong></div>}
         </div>
         <div className="simulacao-actions"><Button type="button" variant="outline" size="sm" className="simulacao-button" disabled={!!baixando} onClick={() => baixar(o)}>{baixando === o.id ? <Loader2 className="animate-spin" /> : <Download />} {baixando === o.id ? "Preparando PDF…" : "Proposta PDF"}</Button></div>
-        <details className="simulacao-regras"><summary><FileText size={14} /> Roteiro e regras operacionais</summary><p>{typeof o.regras === "string" ? o.regras : "Consulte a Mesa."}</p></details>
+        {o.condicoes && typeof o.condicoes === "object" ? <GradeCondicoesUsina condicoes={o.condicoes} empresa={o.empresa} observacao={typeof o.observacao === "string" ? o.observacao : undefined} /> : <details className="simulacao-regras"><summary><FileText size={14} /> Roteiro e regras operacionais</summary><p>{typeof o.regras === "string" ? o.regras : "Consulte a Mesa."}</p></details>}
         {assessor && !escolhido && !fechado && <>
           {pendencias.length > 0 && <details className="simulacao-pendencias"><summary><Lock size={14} /> {pendencias.length} pendências para selecionar</summary><ul>{pendencias.map(p => <li key={p}>{p}</li>)}</ul></details>}
           <Button size="sm" className="simulacao-primary w-full whitespace-normal" disabled={pendencias.length > 0 || !!saving} onClick={() => escolher(o)}>{saving === id ? <Loader2 className="animate-spin" /> : pendencias.length ? <Lock /> : <CheckCircle2 />} Escolher esta proposta</Button>
