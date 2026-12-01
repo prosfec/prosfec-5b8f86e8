@@ -20,6 +20,8 @@ import { fichaDocumentosEnviados, fichaDocumentosTotal } from "./FichaLeadEnergi
 const STATUS_LABEL: Record<string, string> = {
   novo: "Novo",
   atendimento: "Em Atendimento",
+  contrato_enviado: "Contrato Enviado",
+  em_validacao: "Em Validação",
   concluido: "Concluído",
   arquivado: "Cancelado",
   cancelado: "Cancelado",
@@ -28,6 +30,8 @@ const STATUS_LABEL: Record<string, string> = {
 const STATUS_STYLE: Record<string, string> = {
   concluido: "bg-emerald-100 text-emerald-800 border-emerald-200",
   atendimento: "bg-blue-100 text-blue-800 border-blue-200",
+  contrato_enviado: "bg-violet-100 text-violet-800 border-violet-200",
+  em_validacao: "bg-indigo-100 text-indigo-800 border-indigo-200",
   arquivado: "bg-slate-200 text-slate-600 border-slate-300",
   cancelado: "bg-slate-200 text-slate-600 border-slate-300",
   novo: "bg-amber-100 text-amber-800 border-amber-200",
@@ -61,7 +65,7 @@ export function LeadEnergiaCardCompacto({ lead, novidade, onOpen, whatsappUrl, o
       tabIndex={0}
       onClick={onOpen}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
-      className="relative bg-white border border-slate-200 rounded-xl p-3 space-y-2 cursor-pointer hover:border-emerald-400 hover:shadow-md transition-all focus:outline-none focus:ring-2 focus:ring-emerald-400/40"
+      className="relative bg-white border border-slate-200 rounded-xl p-3 xl:p-2.5 space-y-2 min-w-0 cursor-pointer hover:border-emerald-400 hover:shadow-md transition-all focus:outline-none focus:ring-2 focus:ring-emerald-400/40"
     >
       {novidade && (
         <span className="absolute -top-1 -right-1 z-10 flex w-3 h-3" title="Novidade no Chat operacional" aria-label="Novidade no Chat operacional">

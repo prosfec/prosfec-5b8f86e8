@@ -1789,6 +1789,8 @@ export default function PartnerPortal({
   const ENERGIA_STATUS_LABELS: Record<string, string> = {
     novo: "Novo",
     atendimento: "Atendimento",
+    contrato_enviado: "Contrato enviado",
+    em_validacao: "Em validação",
     concluido: "Concluído",
     arquivado: "Cancelado"
   };
@@ -2168,15 +2170,18 @@ export default function PartnerPortal({
 
 
   const renderEnergiaSolarPanel = () => {
-                        const energiaByStatus: Record<string, any[]> = { novo: [], atendimento: [], concluido: [], arquivado: [] };
+                        const energiaByStatus: Record<string, any[]> = { novo: [], atendimento: [], contrato_enviado: [], em_validacao: [], concluido: [], arquivado: [] };
                         for (const l of energiaLeads as any[]) {
-                          const k = l.status || "novo";
+                          const s = l.status || "novo";
+                          const k = s === "cancelado" ? "arquivado" : (s in energiaByStatus ? s : "novo");
                           (energiaByStatus[k] || (energiaByStatus[k] = [])).push(l);
                         }
                         const consumoTotal = (energiaByStatus.concluido || []).reduce((acc: number, l: any) => acc + (Number(l.consumoKwhMes) || 0), 0);
                         const COLS = [
                           { key: "novo", label: "Novos", dot: "bg-slate-400" },
                           { key: "atendimento", label: "Em Atendimento", dot: "bg-sky-500" },
+                          { key: "contrato_enviado", label: "Contrato Enviado", dot: "bg-violet-500" },
+                          { key: "em_validacao", label: "Em Validação", dot: "bg-indigo-500" },
                           { key: "concluido", label: "Concluídos", dot: "bg-emerald-500" },
                           { key: "arquivado", label: "Cancelados", dot: "bg-rose-400" },
                         ];
@@ -2311,7 +2316,7 @@ export default function PartnerPortal({
                             Nenhum lead de Energia Solar ainda. Use o botão <strong className="text-slate-800">⚡ Energia Solar</strong> no Painel de Oportunidade ou cadastre manualmente.
                           </div>
                         ) : (
-                          <div className="flex xl:grid xl:grid-cols-4 gap-3 items-start overflow-x-auto xl:overflow-visible snap-x snap-mandatory scroll-smooth pb-3 xl:pb-0 -mx-4 px-4 xl:mx-0 xl:px-0 overscroll-x-contain">
+                          <div className="flex xl:grid xl:grid-cols-6 gap-3 xl:gap-2 items-start overflow-x-auto xl:overflow-visible snap-x snap-mandatory scroll-smooth pb-3 xl:pb-0 -mx-4 px-4 xl:mx-0 xl:px-0 overscroll-x-contain">
                             {COLS.map(col => {
                               const colLeads = energiaByStatus[col.key] || [];
                               return (
@@ -2332,6 +2337,8 @@ export default function PartnerPortal({
                               const statusStyle =
                                 statusKey === "concluido" ? "bg-emerald-100 text-emerald-800 border-emerald-200"
                                 : statusKey === "atendimento" ? "bg-blue-100 text-blue-800 border-blue-200"
+                                : statusKey === "contrato_enviado" ? "bg-violet-100 text-violet-800 border-violet-200"
+                                : statusKey === "em_validacao" ? "bg-indigo-100 text-indigo-800 border-indigo-200"
                                 : statusKey === "arquivado" ? "bg-slate-200 text-slate-600 border-slate-300"
                                 : "bg-amber-100 text-amber-800 border-amber-200";
                               const notas = Array.isArray(lead.anotacoes) ? lead.anotacoes : [];

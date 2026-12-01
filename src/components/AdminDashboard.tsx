@@ -3189,6 +3189,8 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
   const ENERGIA_STATUS_OPTIONS = [
     { value: "novo", label: "Novo" },
     { value: "atendimento", label: "Atendimento" },
+    { value: "contrato_enviado", label: "Contrato enviado" },
+    { value: "em_validacao", label: "Em validação" },
     { value: "concluido", label: "Concluído" },
     { value: "arquivado", label: "Cancelado" }
   ];
@@ -3196,6 +3198,8 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
   const energiaStatusBadge = (status: string) =>
     status === "concluido" ? "bg-emerald-100 text-emerald-800 border-emerald-200"
     : status === "atendimento" ? "bg-blue-100 text-blue-800 border-blue-200"
+    : status === "contrato_enviado" ? "bg-violet-100 text-violet-800 border-violet-200"
+    : status === "em_validacao" ? "bg-indigo-100 text-indigo-800 border-indigo-200"
     : status === "arquivado" ? "bg-slate-200 text-slate-600 border-slate-300"
     : "bg-amber-100 text-amber-800 border-amber-200";
 
@@ -5148,17 +5152,19 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                       <p className="text-xs mt-1">Os parceiros enviam leads pelo botão ⚡ Energia Solar no Painel de Oportunidades.</p>
                     </div>
                   ) : (
-                    <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-1 px-1 lg:grid lg:grid-cols-4 lg:overflow-visible">
+                    <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-1 px-1 xl:grid xl:grid-cols-6 xl:gap-2 xl:overflow-visible xl:mx-0 xl:px-0">
                       {[
                         { key: "novo", label: "Novos", dot: "bg-amber-500" },
                         { key: "atendimento", label: "Em Atendimento", dot: "bg-blue-500" },
+                        { key: "contrato_enviado", label: "Contrato Enviado", dot: "bg-violet-500" },
+                        { key: "em_validacao", label: "Em Validação", dot: "bg-indigo-500" },
                         { key: "concluido", label: "Concluídos", dot: "bg-emerald-500" },
                         { key: "arquivado", label: "Cancelados", dot: "bg-slate-400" }
                       ].map(col => {
                         const colLeads = filteredLeadsEnergia.filter((l: any) => {
                           const s = l.status || "novo";
                           if (col.key === "arquivado") return s === "arquivado" || s === "cancelado";
-                          if (col.key === "novo") return s === "novo" || !["atendimento", "concluido", "arquivado", "cancelado"].includes(s);
+                          if (col.key === "novo") return s === "novo" || !["atendimento", "contrato_enviado", "em_validacao", "concluido", "arquivado", "cancelado"].includes(s);
                           return s === col.key;
                         }).sort((a: any, b: any) => {
                           const pa = energiaNovidadeParceiro(a), pb = energiaNovidadeParceiro(b);
@@ -5167,7 +5173,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                           return 0;
                         });
                         return (
-                    <div key={col.key} className="snap-start shrink-0 w-[85vw] max-w-[340px] lg:w-auto lg:max-w-none bg-slate-50/80 border border-slate-200 rounded-2xl flex flex-col min-h-[200px]">
+                    <div key={col.key} className="snap-start shrink-0 w-[85vw] max-w-[340px] xl:w-auto xl:min-w-0 xl:max-w-none bg-slate-50/80 border border-slate-200 rounded-2xl flex flex-col min-h-[200px]">
                       <div className="flex items-center justify-between px-3 py-2.5 border-b border-slate-200">
                         <div className="flex items-center gap-2">
                           <span className={`w-2 h-2 rounded-full ${col.dot}`} />
