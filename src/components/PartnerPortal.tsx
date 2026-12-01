@@ -2178,12 +2178,12 @@ export default function PartnerPortal({
                         }
                         const consumoTotal = (energiaByStatus.concluido || []).reduce((acc: number, l: any) => acc + (Number(l.consumoKwhMes) || 0), 0);
                         const COLS = [
-                          { key: "novo", label: "Novos", dot: "bg-slate-400" },
-                          { key: "atendimento", label: "Em Atendimento", dot: "bg-sky-500" },
+                          { key: "novo", label: "Novos", dot: "bg-amber-500" },
+                          { key: "atendimento", label: "Em Atendimento", dot: "bg-blue-500" },
                           { key: "contrato_enviado", label: "Contrato Enviado", dot: "bg-violet-500" },
                           { key: "em_validacao", label: "Em Validação", dot: "bg-indigo-500" },
                           { key: "concluido", label: "Concluídos", dot: "bg-emerald-500" },
-                          { key: "arquivado", label: "Cancelados", dot: "bg-rose-400" },
+                          { key: "arquivado", label: "Cancelados", dot: "bg-slate-400" },
                         ];
                         return (
                       <div className="space-y-5">
@@ -2320,13 +2320,13 @@ export default function PartnerPortal({
                             {COLS.map(col => {
                               const colLeads = energiaByStatus[col.key] || [];
                               return (
-                                <div key={col.key} className="w-[85vw] sm:w-[320px] xl:w-auto shrink-0 xl:shrink snap-start rounded-xl bg-slate-100/70 border border-slate-200 flex flex-col min-w-0">
+                                <div key={col.key} className="w-[85vw] sm:w-[320px] xl:w-auto shrink-0 xl:shrink snap-start rounded-2xl bg-slate-50/80 border border-slate-200/80 flex flex-col min-w-0">
                                   <div className="flex items-center justify-between px-3 py-2.5 border-b border-slate-200">
                                     <span className="flex items-center gap-2 text-xs font-semibold text-slate-700">
                                       <span className={`w-2 h-2 rounded-full ${col.dot}`} />
                                       {col.label}
                                     </span>
-                                    <span className="text-[11px] font-semibold text-slate-500 bg-white border border-slate-200 rounded-md px-1.5 tabular-nums">{colLeads.length}</span>
+                                    <span className="text-[11px] font-semibold text-slate-500 bg-white border border-slate-200 rounded-full px-1.5 tabular-nums">{colLeads.length}</span>
                                   </div>
                                   <div className="p-2 space-y-2 max-h-[72vh] overflow-y-auto">
                                     {colLeads.length === 0 && (
