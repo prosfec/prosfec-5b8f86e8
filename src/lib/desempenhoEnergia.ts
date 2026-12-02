@@ -25,6 +25,7 @@ export function horasPresenca(partner: any, agora: Date = new Date()) {
 export function statusFunil(lead: any): StatusFunil {
   const s = String(lead?.status || "novo");
   if (s === "cancelado") return "arquivado";
+  if (s === "contrato_enviado" || s === "em_validacao") return "atendimento";
   return (["novo", "atendimento", "concluido", "arquivado"].includes(s) ? s : "novo") as StatusFunil;
 }
 

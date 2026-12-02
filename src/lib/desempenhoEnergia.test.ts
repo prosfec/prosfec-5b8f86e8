@@ -21,3 +21,10 @@ describe("desempenho energia", () => {
     expect(rankingEquipe(partners, leads).map(r => r.partner.id)).toEqual(["b", "a"]);
   });
 });
+
+import { statusFunil as _sf } from "./desempenhoEnergia";
+import { test as _t, expect as _e } from "vitest";
+_t("etapas de contrato contam como em atendimento", () => {
+  _e(_sf({ status: "contrato_enviado" })).toBe("atendimento");
+  _e(_sf({ status: "em_validacao" })).toBe("atendimento");
+});
