@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { DesempenhoAssessorEnergia } from "./DesempenhoAssessorEnergia";
 import LinkIndicacaoEnergia from "./LinkIndicacaoEnergia";
+import MinhaRedeEnergia from "./MinhaRedeEnergia";
 import { LinkAssinaturaChat } from "./LinkAssinaturaChat";
 import { CardPropostasChatEnergia, SolicitarCotacaoEnergia } from "./CardPropostasChatEnergia";
 import { CardSolicitacaoCotacaoEnergia } from "./CardSolicitacaoCotacaoEnergia";
@@ -897,7 +898,7 @@ export default function PartnerPortal({
 
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedUserRegistrationLink, setCopiedUserRegistrationLink] = useState(false);
-  const [activeTab, setActiveTab] = useState<"dashboard" | "leads" | "energia" | "terms" | "equipe" | "afiliados" | "caca-leads" | "servicos-contabilidade" | "perfil">("dashboard");
+  const [activeTab, setActiveTab] = useState<"dashboard" | "leads" | "energia" | "terms" | "equipe" | "afiliados" | "caca-leads" | "servicos-contabilidade" | "perfil" | "minha-rede">("dashboard");
   const isRepresentante = isRepresentanteComercial(currentPartner?.plano);
   // Assessor de Energia e Representante Comercial usam o mesmo portal solar
   const isEnergiaOnly = isAssessorEnergia(currentPartner?.plano) || isRepresentante;
@@ -905,7 +906,7 @@ export default function PartnerPortal({
   const isAssessorCapacitacao = isEnergiaOnly && !isRepresentante;
   // Assessor de Energia: abre direto em Leads Energia e nunca permanece em abas de crédito
   useEffect(() => {
-    if (isEnergiaOnly && !["energia", "caca-leads", "perfil", "terms"].includes(activeTab)) {
+    if (isEnergiaOnly && !["energia", "caca-leads", "perfil", "terms", "minha-rede"].includes(activeTab)) {
       setActiveTab("energia");
     }
   }, [isEnergiaOnly, activeTab]);
@@ -976,7 +977,7 @@ export default function PartnerPortal({
   }, [isAuthenticated, currentPartner]);
 
   // Tab switch handler with profile completion guard
-  const handleTabClick = (tab: "dashboard" | "leads" | "energia" | "terms" | "equipe" | "afiliados" | "caca-leads" | "servicos-contabilidade" | "perfil") => {
+  const handleTabClick = (tab: "dashboard" | "leads" | "energia" | "terms" | "equipe" | "afiliados" | "caca-leads" | "servicos-contabilidade" | "perfil" | "minha-rede") => {
     if (isAuthenticated && currentPartner && !isProfileComplete(currentPartner) && tab !== "perfil") {
       setProfileErrorMsg("Para sua segurança, é obrigatório preencher e salvar todos os seus dados cadastrais (Nome, CPF/CNPJ, WhatsApp, Cidade e Chave Pix) antes de acessar as outras funções do sistema.");
       setActiveTab("perfil");
@@ -1525,7 +1526,9 @@ export default function PartnerPortal({
           id: doc.id,
           ...doc.data()
         } as Partner))
-        .filter(p => p.isTeamMember === true || (p.plano && (p.plano.toUpperCase().includes("CONSULTOR") || p.plano.toUpperCase().includes("EQUIPE"))));
+        .filter(p => p.isTeamMember === true || (p.plano && (p.plano.toUpperCase().includes("CONSULTOR") || p.plano.toUpperCase().includes("EQUIPE"))))
+        // Representantes de energia ficam em "Minha Rede", nunca na equipe financeira
+        .filter(p => !isRepresentanteComercial(p.plano) && !isAssessorEnergia(p.plano));
 
       // Check inactivity for each consultant (3-day rule)
       const nowTime = new Date().getTime();
@@ -5572,6 +5575,19 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
           ) : (
             <ChevronRight className={`w-4 h-4 text-slate-300 transition-transform ${activeTab === "caca-leads" ? "translate-x-0.5 text-white" : "opacity-0 group-hover:opacity-100"}`} strokeWidth={2} />
           )}
+        </button>
+      )}
+
+      {(isEnergiaOnly || isFranquiaDigital(currentPartner?.plano)) && (
+        <button
+          onClick={() => { handleTabClick("minha-rede"); setMobileMenuOpen(false); }}
+          className={`soft-nav-item justify-between text-left group ${activeTab === "minha-rede" ? "soft-nav-item-active" : ""}`}
+        >
+          <span className="flex items-center gap-2.5">
+            <Users className={`w-5 h-5 ${activeTab === "minha-rede" ? "text-white" : "text-emerald-600"}`} strokeWidth={2} />
+            Minha Rede
+          </span>
+          <ChevronRight className={`w-4 h-4 text-slate-300 transition-transform ${activeTab === "minha-rede" ? "translate-x-0.5 text-white" : "opacity-0 group-hover:opacity-100"}`} strokeWidth={2} />
         </button>
       )}
 
@@ -10026,6 +10042,12 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                   className="space-y-6 text-left max-w-6xl mx-auto"
                 >
                   {renderEnergiaSolarPanel()}
+                </motion.div>
+              )}
+
+              {activeTab === "minha-rede" && currentPartner?.id && (
+                <motion.div key="minha-rede-tab" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+                  <MinhaRedeEnergia parceiroId={currentPartner.id} />
                 </motion.div>
               )}
 

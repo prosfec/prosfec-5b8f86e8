@@ -6,6 +6,7 @@ import { CardSolicitacaoCotacaoEnergia } from "./CardSolicitacaoCotacaoEnergia";
 import { ehSolicitacaoCotacaoSolar } from "../lib/solicitacaoCotacaoSolar";
 import { Button } from "./ui/button";
 import { empresasFechamentoSimulacao } from "../lib/validacaoFichaSolar";
+import { calcularComissaoEnergia, USINAS_COMISSIONADAS, ROTULO_CICLO, BONUS_REDE_PCT } from "../lib/comissoesEnergia";
 import { Trophy } from "lucide-react";
 import { AnexoChamadoBotao } from "./AnexoChamadoBotao";
 import { LinkAssinaturaChat } from "./LinkAssinaturaChat";
@@ -515,6 +516,11 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
   const [energiaFechamentoFatura, setEnergiaFechamentoFatura] = useState<string>("");
   const [energiaFechamentoComissao, setEnergiaFechamentoComissao] = useState<string>("");
   const [energiaFechamentoEmpresas, setEnergiaFechamentoEmpresas] = useState<string[]>([]);
+  const [energiaFechamentoTarifa, setEnergiaFechamentoTarifa] = useState<string>("");
+  const [energiaFechamentoDesconto, setEnergiaFechamentoDesconto] = useState<string>("");
+  const [energiaFechamentoUsina, setEnergiaFechamentoUsina] = useState<string>("");
+  const [energiaFechamentoBonus, setEnergiaFechamentoBonus] = useState<string>("");
+  const [energiaFechamentoIndicador, setEnergiaFechamentoIndicador] = useState<{ id: string; nome: string } | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [showLeadPortalSenha, setShowLeadPortalSenha] = useState<Record<string, boolean>>({});
@@ -3218,6 +3224,58 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
     return Number.isFinite(n) ? n : 0;
   };
 
+  // Pré-preenche tarifa/desconto/usina da proposta escolhida e busca o indicador (1ª geração) do vendedor
+  const prepararFechamentoComissoes = (alvo: any) => {
+    const escolhida = alvo?.propostaEnergiaEscolhida;
+    const oferta = escolhida?.ofertaId ? alvo?.ofertasEnergia?.[escolhida.ofertaId] : null;
+    const snap = oferta?.propostaProsfec;
+    const fmt = (n: any) => (Number(n) > 0 ? String(n).replace(".", ",") : "");
+    setEnergiaFechamentoTarifa(alvo?.tarifaKwh ? fmt(alvo.tarifaKwh) : fmt(snap?.tarifa));
+    setEnergiaFechamentoDesconto(alvo?.descontoAplicado != null ? fmt(alvo.descontoAplicado) : fmt(snap?.descontoPct));
+    if (!alvo?.consumoKwhMes && Number(snap?.consumoKwh) > 0) setEnergiaFechamentoFatura(String(snap.consumoKwh));
+    const empresa = alvo?.usinaFechamento || escolhida?.empresa || "";
+    setEnergiaFechamentoUsina(USINAS_COMISSIONADAS.includes(empresa) ? empresa : "");
+    setEnergiaFechamentoBonus(alvo?.comissaoPatrocinador ? String(alvo.comissaoPatrocinador).replace(".", ",") : "");
+    setEnergiaFechamentoIndicador(alvo?.patrocinadorId ? { id: alvo.patrocinadorId, nome: alvo.patrocinadorNome || "" } : null);
+    if (!alvo?.patrocinadorId && alvo?.parceiroId) {
+      getDoc(doc(db, "parceiros", String(alvo.parceiroId))).then(async (snapP) => {
+        const paiId = snapP.exists() ? String(snapP.data()?.parentPartnerId || "") : "";
+        if (!paiId) return;
+        let nome = String(snapP.data()?.parentPartnerNome || "");
+        try { const pai = await getDoc(doc(db, "parceiros", paiId)); if (pai.exists()) nome = String(pai.data()?.nome || nome); else return; } catch {}
+        setEnergiaFechamentoIndicador({ id: paiId, nome });
+      }).catch((e) => console.error("Erro ao buscar indicador do vendedor:", e));
+    }
+  };
+
+  // Recalcula comissão e bônus sempre que os dados do cálculo mudam (a Mesa pode ajustar depois)
+  const calculoFechamento = energiaFechamentoLeadId && energiaFechamentoUsina
+    ? calcularComissaoEnergia(energiaFechamentoUsina, parseValorBR(energiaFechamentoFatura), parseValorBR(energiaFechamentoTarifa), parseValorBR(energiaFechamentoDesconto), !!energiaFechamentoIndicador)
+    : null;
+  useEffect(() => {
+    if (!calculoFechamento || calculoFechamento.base <= 0) return;
+    if (calculoFechamento.pctVendedor !== null) setEnergiaFechamentoComissao(calculoFechamento.comissaoVendedor.toFixed(2).replace(".", ","));
+    setEnergiaFechamentoBonus(calculoFechamento.bonusRede > 0 ? calculoFechamento.bonusRede.toFixed(2).replace(".", ",") : "");
+  }, [calculoFechamento?.base, calculoFechamento?.comissaoVendedor, calculoFechamento?.bonusRede]);
+
+  const limparFechamentoEnergia = () => {
+    setEnergiaFechamentoLeadId(null); setEnergiaFechamentoFatura(""); setEnergiaFechamentoComissao(""); setEnergiaFechamentoEmpresas([]);
+    setEnergiaFechamentoTarifa(""); setEnergiaFechamentoDesconto(""); setEnergiaFechamentoUsina(""); setEnergiaFechamentoBonus(""); setEnergiaFechamentoIndicador(null);
+  };
+
+  const handleMarcarBonusRedePago = async (lead: any) => {
+    if (!window.confirm(`Confirmar pagamento do bônus de rede de ${formatCurrencyBRL(Number(lead.comissaoPatrocinador) || 0)} para ${lead.patrocinadorNome || "o indicador"}?`)) return;
+    const agora = new Date().toISOString();
+    try {
+      await updateDoc(doc(db, "leads_energia", lead.id), { comissaoPatrocinadorStatus: "paga", comissaoPatrocinadorPagaEm: agora });
+      setLeadsEnergia(prev => prev.map((l: any) => l.id === lead.id ? { ...l, comissaoPatrocinadorStatus: "paga", comissaoPatrocinadorPagaEm: agora } : l));
+      toast.success("Bônus de rede marcado como pago.");
+    } catch (e) {
+      console.error("Erro ao marcar bônus de rede:", e);
+      toast.error("Não foi possível marcar o bônus como pago.");
+    }
+  };
+
   const handleUpdateEnergiaStatus = async (leadId: string, novoStatus: string, extras?: Record<string, any>) => {
     // Fechamento financeiro obrigatório ao concluir
     if (novoStatus === "concluido" && !extras) {
@@ -3226,6 +3284,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
       setEnergiaFechamentoFatura(alvoAtual?.consumoKwhMes ? String(alvoAtual.consumoKwhMes) : "");
       setEnergiaFechamentoComissao(alvoAtual?.comissaoParceiro ? String(alvoAtual.comissaoParceiro) : "");
       setEnergiaFechamentoEmpresas(Array.isArray(alvoAtual?.empresasFechamento) && alvoAtual.empresasFechamento.length ? alvoAtual.empresasFechamento : (alvoAtual?.propostaEnergiaEscolhida?.empresa ? [alvoAtual.propostaEnergiaEscolhida.empresa] : []));
+      prepararFechamentoComissoes(alvoAtual);
       return;
     }
     setEnergiaSavingId(leadId);
@@ -3280,18 +3339,31 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
       return;
     }
     const leadId = energiaFechamentoLeadId;
+    const tarifaKwh = parseValorBR(energiaFechamentoTarifa);
+    const descontoAplicado = parseValorBR(energiaFechamentoDesconto);
+    const bonus = energiaFechamentoIndicador ? parseValorBR(energiaFechamentoBonus) : 0;
+    const calc = calculoFechamento;
     await handleUpdateEnergiaStatus(leadId, "concluido", {
       consumoKwhMes,
       comissaoParceiro,
       empresasFechamento,
       comissaoStatus: "acumulada",
       fechadoEm: new Date().toISOString(),
-      fechadoPor: "Mesa PROSFEC"
+      fechadoPor: "Mesa PROSFEC",
+      ...(tarifaKwh > 0 ? { tarifaKwh } : {}),
+      ...(energiaFechamentoDesconto.trim() ? { descontoAplicado } : {}),
+      ...(calc && calc.base > 0 ? { baseFaturadaEnergia: calc.base } : {}),
+      ...(energiaFechamentoUsina ? { usinaFechamento: energiaFechamentoUsina } : {}),
+      ...(calc?.pctVendedor != null ? { comissaoParceiroPct: calc.pctVendedor } : {}),
+      ...(calc?.ciclo ? { cicloPagamento: calc.ciclo } : {}),
+      ...(energiaFechamentoIndicador && bonus > 0 ? {
+        patrocinadorId: energiaFechamentoIndicador.id,
+        patrocinadorNome: energiaFechamentoIndicador.nome,
+        comissaoPatrocinador: bonus,
+        comissaoPatrocinadorStatus: "acumulada",
+      } : {})
     });
-    setEnergiaFechamentoLeadId(null);
-    setEnergiaFechamentoFatura("");
-    setEnergiaFechamentoComissao("");
-    setEnergiaFechamentoEmpresas([]);
+    limparFechamentoEnergia();
   };
 
   const handleDeleteEnergiaLead = async (leadId: string, nomeEmpresa?: string) => {
@@ -5290,7 +5362,32 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                             {energiaFechamentoLeadId === lead.id && (
                               <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2">
                                 <p className="text-[10px] font-black text-amber-700 uppercase tracking-wide">Concluir contrato</p>
-                                <div className="grid grid-cols-2 gap-2">
+                                {energiaFechamentoIndicador && (
+                                  <p className="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">⚡ Indicado por: {energiaFechamentoIndicador.nome || "parceiro"} — bônus de rede de {BONUS_REDE_PCT}% ativo</p>
+                                )}
+                                <div className="grid grid-cols-3 gap-2">
+                                  <label className="grid gap-0.5 text-[10px] font-bold text-amber-800">Tarifa (R$/kWh)
+                                    <input type="text" inputMode="decimal" value={energiaFechamentoTarifa} onChange={(e) => setEnergiaFechamentoTarifa(e.target.value)} placeholder="0,85" className="px-2.5 py-1.5 bg-white border border-amber-200 rounded-lg text-[11px] font-bold text-slate-700" />
+                                  </label>
+                                  <label className="grid gap-0.5 text-[10px] font-bold text-amber-800">Desconto (%)
+                                    <input type="text" inputMode="decimal" value={energiaFechamentoDesconto} onChange={(e) => setEnergiaFechamentoDesconto(e.target.value)} placeholder="20" className="px-2.5 py-1.5 bg-white border border-amber-200 rounded-lg text-[11px] font-bold text-slate-700" />
+                                  </label>
+                                  <label className="grid gap-0.5 text-[10px] font-bold text-amber-800">Usina fechada
+                                    <select aria-label="Usina fechada" value={energiaFechamentoUsina} onChange={(e) => setEnergiaFechamentoUsina(e.target.value)} className="px-2 py-1.5 bg-white border border-amber-200 rounded-lg text-[11px] font-bold text-slate-700">
+                                      <option value="">Outra (digitar)</option>
+                                      {USINAS_COMISSIONADAS.map(u => <option key={u} value={u}>{u}</option>)}
+                                    </select>
+                                  </label>
+                                </div>
+                                {calculoFechamento && calculoFechamento.base > 0 && (
+                                  <div className="rounded-lg bg-white border border-amber-200 px-2.5 py-2 text-[11px] text-slate-700 space-y-0.5">
+                                    <p><strong>Base faturada:</strong> {formatCurrencyBRL(calculoFechamento.base)}</p>
+                                    {calculoFechamento.pctVendedor !== null && <p><strong>Comissão do vendedor:</strong> {formatCurrencyBRL(calculoFechamento.comissaoVendedor)} ({calculoFechamento.pctVendedor}% — {energiaFechamentoUsina})</p>}
+                                    {calculoFechamento.ciclo && <p><strong>Ciclo:</strong> {ROTULO_CICLO[calculoFechamento.ciclo]}</p>}
+                                    {calculoFechamento.bonusRede > 0 && <p><strong>Bônus de rede:</strong> {formatCurrencyBRL(calculoFechamento.bonusRede)} ({BONUS_REDE_PCT}% para {energiaFechamentoIndicador?.nome || "o indicador"})</p>}
+                                  </div>
+                                )}
+                                <div className={`grid gap-2 ${energiaFechamentoIndicador ? "grid-cols-3" : "grid-cols-2"}`}>
                                   <input
                                     type="text"
                                     inputMode="decimal"
@@ -5307,6 +5404,9 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                     placeholder="Comissão do parceiro (R$)"
                                     className="px-2.5 py-1.5 bg-white border border-amber-200 rounded-lg text-[11px] font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-400/40"
                                   />
+                                  {energiaFechamentoIndicador && (
+                                    <input type="text" inputMode="decimal" aria-label="Bônus de rede (R$)" value={energiaFechamentoBonus} onChange={(e) => setEnergiaFechamentoBonus(e.target.value)} placeholder="Bônus de rede (R$)" className="px-2.5 py-1.5 bg-white border border-amber-200 rounded-lg text-[11px] font-bold text-slate-700" />
+                                  )}
                                 </div>
                                 <div>
                                   <p className="text-[10px] font-black text-amber-700 uppercase tracking-wide mb-1">Fechado com (marque uma ou mais)</p>
@@ -5336,7 +5436,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                     Confirmar Conclusão
                                   </button>
                                   <button
-                                    onClick={() => { setEnergiaFechamentoLeadId(null); setEnergiaFechamentoFatura(""); setEnergiaFechamentoComissao(""); setEnergiaFechamentoEmpresas([]); }}
+                                    onClick={limparFechamentoEnergia}
                                     className="px-3 py-1.5 bg-white border border-slate-200 text-slate-600 rounded-lg font-extrabold text-[10px] cursor-pointer"
                                   >
                                     Cancelar
