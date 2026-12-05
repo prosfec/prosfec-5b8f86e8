@@ -5350,6 +5350,16 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                 <span className="bg-emerald-600 text-white font-extrabold px-2 py-0.5 rounded-full text-[9px] uppercase">
                                   {lead.comissaoStatus === "paga" ? "Paga" : lead.comissaoStatus === "solicitada" ? "Saque solicitado" : "Acumulada"}
                                 </span>
+                                {Number(lead.comissaoPatrocinador) > 0 && (
+                                  <span className="w-full flex items-center justify-between gap-2 flex-wrap border-t border-emerald-200 pt-1.5">
+                                    <span className="font-bold text-emerald-800">🤝 Bônus de rede: {formatCurrencyBRL(Number(lead.comissaoPatrocinador))} → {lead.patrocinadorNome || "indicador"}</span>
+                                    {lead.comissaoPatrocinadorStatus === "paga" ? (
+                                      <span className="bg-emerald-600 text-white font-extrabold px-2 py-0.5 rounded-full text-[9px] uppercase">Paga</span>
+                                    ) : (
+                                      <button onClick={() => handleMarcarBonusRedePago(lead)} className="bg-white border border-emerald-400 text-emerald-800 font-extrabold px-2 py-0.5 rounded-full text-[9px] uppercase cursor-pointer">Marcar bônus como pago</button>
+                                    )}
+                                  </span>
+                                )}
                               </div>
                             )}
                             </div>
@@ -5483,6 +5493,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                     setEnergiaFechamentoFatura(lead.consumoKwhMes ? String(lead.consumoKwhMes) : "");
                                     setEnergiaFechamentoComissao(lead.comissaoParceiro ? String(lead.comissaoParceiro) : "");
                                     setEnergiaFechamentoEmpresas(Array.isArray(lead.empresasFechamento) ? lead.empresasFechamento : []);
+                                    prepararFechamentoComissoes(lead);
                                   }}
                                   className="simulacao-button h-auto min-h-10 w-full whitespace-normal text-xs"
                                 >

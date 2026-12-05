@@ -34,7 +34,7 @@ export default function MinhaRedeEnergia({ parceiroId }: Props) {
         ]);
         if (!ativo) return;
         setReps(snapReps.docs
-          .map(d => ({ id: d.id, ...(d.data() as Record<string, unknown>) }))
+          .map(d => ({ ...(d.data() as Record<string, unknown>), id: d.id }) as Record<string, unknown> & { id: string })
           .filter(p => isRepresentanteComercial(String(p["plano"] || "")))
           .map(p => ({ id: p.id, nome: String(p["nome"] || "—"), whatsapp: String(p["whatsapp"] || ""), dataCriacao: String(p["dataCriacao"] || "") })));
         setBonus(snapLeads.docs.map(d => {
