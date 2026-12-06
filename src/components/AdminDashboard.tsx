@@ -6,7 +6,9 @@ import { CardSolicitacaoCotacaoEnergia } from "./CardSolicitacaoCotacaoEnergia";
 import { ehSolicitacaoCotacaoSolar } from "../lib/solicitacaoCotacaoSolar";
 import { Button } from "./ui/button";
 import { empresasFechamentoSimulacao } from "../lib/validacaoFichaSolar";
-import { calcularComissaoEnergia, USINAS_COMISSIONADAS, ROTULO_CICLO, BONUS_REDE_PCT } from "../lib/comissoesEnergia";
+import { calcularComissaoEnergia, numeroUsina, ROTULO_CICLO, BONUS_REDE_PCT } from "../lib/comissoesEnergia";
+import AdminUsinasTab from "./AdminUsinasTab";
+import { useCatalogoUsinas } from "../hooks/useCatalogoUsinas";
 import { Trophy } from "lucide-react";
 import { AnexoChamadoBotao } from "./AnexoChamadoBotao";
 import { LinkAssinaturaChat } from "./LinkAssinaturaChat";
@@ -494,7 +496,9 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
   const [comissaoReceiptText, setComissaoReceiptText] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"leads" | "leads_energia" | "partners" | "announcements" | "recargas" | "comissoes" | "precos" | "servicos_contabilidade">("leads_energia");
+  const [activeTab, setActiveTab] = useState<"leads" | "leads_energia" | "partners" | "announcements" | "recargas" | "comissoes" | "precos" | "servicos_contabilidade" | "usinas">("leads_energia");
+  const catalogoUsinas = useCatalogoUsinas(isAuthenticated && (activeTab === "leads_energia" || activeTab === "usinas"));
+  const nomesUsinas = catalogoUsinas.data?.usinas.filter(u => u.ativa).map(u => u.nome) || [];
 
   const [showRelatorioHoras, setShowRelatorioHoras] = useState(false);
   // ⚡ Leads Energia Solar (coleção leads_energia — esteira isolada do crédito)
@@ -3234,7 +3238,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
     setEnergiaFechamentoDesconto(alvo?.descontoAplicado != null ? fmt(alvo.descontoAplicado) : fmt(snap?.descontoPct));
     if (!alvo?.consumoKwhMes && Number(snap?.consumoKwh) > 0) setEnergiaFechamentoFatura(String(snap.consumoKwh));
     const empresa = alvo?.usinaFechamento || escolhida?.empresa || "";
-    setEnergiaFechamentoUsina(USINAS_COMISSIONADAS.includes(empresa) ? empresa : "");
+    setEnergiaFechamentoUsina(catalogoUsinas.data?.usinas.find(u => u.nome === empresa || u.nome === `Usina ${numeroUsina(empresa)}`)?.nome || empresa);
     setEnergiaFechamentoBonus(alvo?.comissaoPatrocinador ? String(alvo.comissaoPatrocinador).replace(".", ",") : "");
     setEnergiaFechamentoIndicador(alvo?.patrocinadorId ? { id: alvo.patrocinadorId, nome: alvo.patrocinadorNome || "" } : null);
     if (!alvo?.patrocinadorId && alvo?.parceiroId) {
@@ -3249,8 +3253,8 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
   };
 
   // Recalcula comissão e bônus sempre que os dados do cálculo mudam (a Mesa pode ajustar depois)
-  const calculoFechamento = energiaFechamentoLeadId && energiaFechamentoUsina
-    ? calcularComissaoEnergia(energiaFechamentoUsina, parseValorBR(energiaFechamentoFatura), parseValorBR(energiaFechamentoTarifa), parseValorBR(energiaFechamentoDesconto), !!energiaFechamentoIndicador)
+  const calculoFechamento = energiaFechamentoLeadId && energiaFechamentoUsina && catalogoUsinas.data && !catalogoUsinas.isError
+    ? calcularComissaoEnergia(energiaFechamentoUsina, parseValorBR(energiaFechamentoFatura), parseValorBR(energiaFechamentoTarifa), parseValorBR(energiaFechamentoDesconto), !!energiaFechamentoIndicador, catalogoUsinas.data.usinas)
     : null;
   useEffect(() => {
     if (!calculoFechamento || calculoFechamento.base <= 0) return;
@@ -3627,6 +3631,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
       tone: "warning"
     },
     { id: "partners", label: "Parceiros", icon: Handshake, badge: partners.length ? String(partners.length) : null, tone: "neutral" },
+    ...(userRole === "admin" ? [{ id: "usinas", label: "Usinas", icon: Zap, badge: null }] : []),
     { id: "announcements", label: "Comunicados", icon: Megaphone, badge: null },
     {
       id: "recargas",
@@ -3843,6 +3848,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                   <h3 className="font-display font-extrabold text-sm text-[#064e3b] uppercase tracking-wider flex items-center gap-2">
                     {activeTab === "leads" && <><Users className="w-4 h-4 text-emerald-600" /> Banco de Leads</>}
                     {activeTab === "leads_energia" && <><Zap className="w-4 h-4 text-amber-500" /> Leads Energia Solar</>}
+                    {activeTab === "usinas" && <><Zap className="w-4 h-4" /> Catálogo de Usinas</>}
                     {activeTab === "partners" && <><Handshake className="w-4 h-4 text-emerald-600" /> Parceiros de Negócios</>}
                     {activeTab === "announcements" && <><Megaphone className="w-4 h-4 text-emerald-600" /> Painel de Comunicados</>}
                     {activeTab === "recargas" && <><Coins className="w-4 h-4 text-emerald-600" /> Solicitações de Recarga</>}
@@ -3853,7 +3859,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                 </div>
      
                 {/* Export action */}
-                {activeTab !== "announcements" && activeTab !== "recargas" && activeTab !== "comissoes" && activeTab !== "precos" && activeTab !== "servicos_contabilidade" && (
+                {activeTab !== "usinas" && activeTab !== "announcements" && activeTab !== "recargas" && activeTab !== "comissoes" && activeTab !== "precos" && activeTab !== "servicos_contabilidade" && (
                   <button
                     onClick={exportToCSV}
                     disabled={loading || (activeTab === "leads" ? leads.length === 0 : partners.length === 0)}
@@ -3871,7 +3877,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
               </div>
 
               {/* Filtering controls bar */}
-          {activeTab !== "announcements" && activeTab !== "recargas" && activeTab !== "comissoes" && activeTab !== "precos" && activeTab !== "servicos_contabilidade" && activeTab !== "leads_energia" ? (
+          {activeTab !== "usinas" && activeTab !== "announcements" && activeTab !== "recargas" && activeTab !== "comissoes" && activeTab !== "precos" && activeTab !== "servicos_contabilidade" && activeTab !== "leads_energia" ? (
             <div className="p-4 bg-white border-b border-slate-100 space-y-3">
               {/* Primary Search & Quick Filter Row */}
               <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
@@ -5385,7 +5391,8 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                   <label className="grid gap-0.5 text-[10px] font-bold text-amber-800">Usina fechada
                                     <select aria-label="Usina fechada" value={energiaFechamentoUsina} onChange={(e) => setEnergiaFechamentoUsina(e.target.value)} className="px-2 py-1.5 bg-white border border-amber-200 rounded-lg text-[11px] font-bold text-slate-700">
                                       <option value="">Outra (digitar)</option>
-                                      {USINAS_COMISSIONADAS.map(u => <option key={u} value={u}>{u}</option>)}
+                                      {energiaFechamentoUsina && !nomesUsinas.includes(energiaFechamentoUsina) && <option value={energiaFechamentoUsina}>{energiaFechamentoUsina} (histórico)</option>}
+                                      {nomesUsinas.map(u => <option key={u} value={u}>{u}</option>)}
                                     </select>
                                   </label>
                                 </div>
@@ -7209,6 +7216,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
 
 
               {/* Tab SERVIÇOS DE CONTABILIDADE */}
+              {activeTab === "usinas" && userRole === "admin" && <AdminUsinasTab userRole={userRole} />}
               {activeTab === "servicos_contabilidade" && (
                 <AdminServicosContabilidadeTab userRole={userRole} />
               )}
@@ -7218,14 +7226,14 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
           )}
 
           {/* Table Footer count info */}
-          <div className="p-4 bg-slate-50 border-t border-slate-100 text-xs text-slate-500 font-medium flex justify-between items-center">
+          {activeTab !== "usinas" && <div className="p-4 bg-slate-50 border-t border-slate-100 text-xs text-slate-500 font-medium flex justify-between items-center">
             <div>
               Exibindo {activeTab === "leads" ? filteredLeads.length : activeTab === "recargas" ? recargas.length : activeTab === "precos" ? CREDIT_PRODUCTS.length : activeTab === "servicos_contabilidade" ? 33 : activeTab === "leads_energia" ? leadsEnergia.length : activeTab === "partners" ? filteredPartners.length : partners.length} registros
             </div>
             <div>
               Desenvolvido de forma segura &bull; Firestore ativo
             </div>
-          </div>
+          </div>}
         </div>
       </div>
 

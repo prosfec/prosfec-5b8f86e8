@@ -24,3 +24,7 @@
 - [x] Implementar captação segura no Firestore e testar chegada no Kanban
 
 - [x] Organizar Central Operacional do ADM: Etapa, Ficha, Proposta, Editar valores e Excluir; remover WhatsApp do cliente somente no ADM
+
+- [ ] Criar catálogo editável de usinas no ADM, preservando integralmente os valores atuais
+- [ ] Integrar catálogo salvo à recomendação, regras e comissão de novas vendas
+- [ ] Testar persistência, concorrência, histórico e edição; validar telas disponíveis

@@ -2279,3 +2279,40 @@ select option {
 .condicoes-usina-obs strong { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-simulation-muted); }
 .condicoes-usina-obs p { margin-top: 3px; color: var(--color-simulation-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 480px) { .condicoes-usina-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ADM plant catalog: uses the same premium simulation tokens in both themes. */
+.usinas-admin { padding: 24px; background: var(--color-simulation-surface); color: var(--color-simulation-ink); letter-spacing: 0; }
+.usinas-admin-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+.usinas-admin h2 { font-size: 22px; font-weight: 800; display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.usinas-search { display: flex; align-items: center; gap: 10px; max-width: 360px; border: 1px solid var(--color-simulation-border); background: var(--color-simulation-ground); border-radius: 6px; padding: 10px 12px; margin-bottom: 20px; color: var(--color-simulation-muted); }
+.usinas-search input { min-width: 0; width: 100%; outline: none; color: var(--color-simulation-ink); font-size: 14px; }
+.usinas-table-wrap { overflow-x: auto; }
+.usinas-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+.usinas-table th { font-size: 10px; text-transform: uppercase; color: var(--color-simulation-muted); padding: 12px; background: var(--color-simulation-ground); }
+.usinas-table td { padding: 16px 12px; border-bottom: 1px solid var(--color-simulation-border); }
+.usinas-table td:first-child { min-width: 110px; }
+.usinas-table td small { display: block; margin-top: 3px; font-size: 11px; color: var(--color-simulation-muted); }
+.usina-status { display: inline-block; font-size: 11px; font-weight: 700; color: var(--color-simulation-action); background: var(--color-simulation-selected); padding: 4px 8px; border-radius: 4px; }
+.usina-paused { color: var(--color-simulation-muted); background: var(--color-simulation-ground); }
+.usina-editor { width: min(900px, calc(100% - 32px)); }
+.usina-fields { display: grid; gap: 24px; min-width: 0; }
+.usina-fields section { min-width: 0; padding-bottom: 20px; border-bottom: 1px solid var(--color-simulation-border); }
+.usina-fields h3 { font-weight: 800; font-size: 14px; margin-bottom: 14px; color: var(--color-simulation-action); }
+.usina-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.usina-full { grid-column: 1 / -1; }
+.usina-fields label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; min-width: 0; }
+.usina-fields input, .usina-fields select, .usina-fields textarea { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--color-simulation-border); border-radius: 6px; background: var(--color-simulation-ground); color: var(--color-simulation-ink); font-size: 14px; color-scheme: light; }
+.dark .usina-fields input, .dark .usina-fields select, .dark .usina-fields textarea { color-scheme: dark; }
+.usina-fields input:focus, .usina-fields select:focus, .usina-fields textarea:focus { outline: 2px solid var(--color-simulation-action); outline-offset: 2px; }
+.usina-fields button, .usinas-admin button:not(.simulacao-primary) { color: var(--color-simulation-ink); border-color: var(--color-simulation-border); }
+.usina-note { font-size: 12px; margin-top: 14px; color: var(--color-simulation-muted); }
+.usina-bands { margin-top: 14px; display: grid; gap: 12px; }
+.usina-band { display: grid; grid-template-columns: 1fr 1fr 1fr 36px; align-items: center; gap: 12px; }
+.usina-add-distributor, .usina-distributor-head { display: flex; align-items: flex-end; gap: 12px; margin: 14px 0; flex-wrap: wrap; }
+.usina-add-distributor label, .usina-distributor-head label { flex: 1; min-width: 160px; }
+.usina-distributor { border-top: 1px solid var(--color-simulation-border); padding: 14px 0; }
+.usina-distributor summary { cursor: pointer; font-size: 13px; font-weight: 700; }
+.usina-distributor summary span { float: right; color: var(--color-simulation-action); font-variant-numeric: tabular-nums; }
+.usina-discount { padding: 14px 0; border-top: 1px solid var(--color-simulation-border); }
+.usina-discount > p { margin-bottom: 10px; }
+@media (max-width: 600px) { .usinas-admin { padding: 16px; } .usina-grid { grid-template-columns: minmax(0, 1fr); } .usina-band { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .usinas-table { min-width: 660px; } .usina-editor .simulacao-form, .usina-editor .simulacao-modal-head { padding: 16px; } }

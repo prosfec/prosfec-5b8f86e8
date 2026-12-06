@@ -3,6 +3,7 @@
  * Base Faturada = kWh compensável × tarifa × (1 − desconto%).
  * Vendedor: % da usina sobre a base. Indicador (1ª geração): 5% fixo sobre a base.
  */
+import type { ConfigUsina } from "./configuracaoUsinas";
 export type CicloPagamentoEnergia = "mensal_20" | "mensal_25" | "semanal";
 
 export const BONUS_REDE_PCT = 5;
@@ -55,15 +56,18 @@ export interface CalculoComissaoEnergia {
   ciclo: CicloPagamentoEnergia | null; bonusRede: number;
 }
 
-export function calcularComissaoEnergia(empresa: string, kwh: number, tarifa: number, descontoPct: number, temIndicador: boolean): CalculoComissaoEnergia {
+export function calcularComissaoEnergia(empresa: string, kwh: number, tarifa: number, descontoPct: number, temIndicador: boolean, catalogo?: ConfigUsina[]): CalculoComissaoEnergia {
   const base = baseFaturadaEnergia(kwh, tarifa, descontoPct);
   const usina = numeroUsina(empresa);
-  const pct = percentualVendedor(usina, base);
+  const configurada = catalogo?.find(u => u.nome === empresa);
+  const pct = catalogo
+    ? configurada ? configurada.comissao.tipo === "fixa" ? configurada.comissao.pct : configurada.comissao.faixas.find(f => f.ate === null || base <= f.ate)?.pct ?? null : null
+    : percentualVendedor(usina, base);
   return {
     base,
     pctVendedor: pct,
     comissaoVendedor: pct === null ? 0 : arred(base * pct / 100),
-    ciclo: cicloPagamentoUsina(usina),
+    ciclo: catalogo ? configurada?.comissao.ciclo ?? null : cicloPagamentoUsina(usina),
     bonusRede: temIndicador ? arred(base * BONUS_REDE_PCT / 100) : 0,
   };
 }

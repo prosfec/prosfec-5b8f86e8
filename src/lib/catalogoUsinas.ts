@@ -60,12 +60,13 @@ export function identificarDistribuidora(texto: unknown): DistribuidoraId | null
 }
 export const nomeDistribuidora = (id: DistribuidoraId) => DISTRIBUIDORAS.find(d => d.id === id)?.nome ?? id;
 
-type Disponibilidade = "Alta" | "Média" | "Baixa";
+export type Disponibilidade = "Alta" | "Média" | "Baixa";
 interface Desconto { pct: number; detalhe: string; maximo?: number }
-interface Usina {
+export interface Usina {
   nome: string; consumoMinimo: number; faturaMinima?: number;
   placa: { aceita: false } | { aceita: true; excedenteMinimo: number };
   fatura: string; regras: string; serasa: string; tarifa: "com" | "sem";
+  mensalidade?: string;
   disponibilidade?: Partial<Record<DistribuidoraId, Disponibilidade>>;
   desconto: (d: DistribuidoraId, consumo: number) => Desconto | null;
 }
@@ -177,18 +178,18 @@ const kwh = (n: number) => `${n.toLocaleString("pt-BR")} kWh`;
 function condicoesDe(u: Usina, sobAnalise: boolean): CondicoesUsina {
   const minimo = `Consumo mín. ${kwh(u.consumoMinimo)}${u.faturaMinima ? ` · fatura mín. R$ ${u.faturaMinima.toFixed(2).replace(".", ",")}` : ""}`;
   const placa = u.placa.aceita ? `Atende · excedente acima de ${kwh(u.placa.excedenteMinimo)}${sobAnalise ? " (sob análise)" : ""}` : "Não atende";
-  return { fatura: u.fatura, mensalidade: "Conforme consumo", valorMinimo: minimo, serasa: u.serasa, placaSolar: placa, regraTarifaria: `Desconto fixo na bandeira tarifária · tarifa ${u.tarifa === "com" ? "COM" : "SEM"} impostos` };
+  return { fatura: u.fatura, mensalidade: u.mensalidade || "Conforme consumo", valorMinimo: minimo, serasa: u.serasa, placaSolar: placa, regraTarifaria: `Desconto fixo na bandeira tarifária · tarifa ${u.tarifa === "com" ? "COM" : "SEM"} impostos` };
 }
 export interface UsinaRecusada { nome: string; motivo: string }
 
 const PESO_DISP: Record<Disponibilidade, number> = { Alta: 3, Média: 2, Baixa: 1 };
 
 /** Filtra, calcula e ordena as usinas para o perfil do lead. A primeira compatível é a recomendada. */
-export function recomendarUsinas(perfil: PerfilLeadUsina): { compativeis: UsinaCompativel[]; recusadas: UsinaRecusada[] } {
+export function recomendarUsinas(perfil: PerfilLeadUsina, usinas: Usina[] = USINAS): { compativeis: UsinaCompativel[]; recusadas: UsinaRecusada[] } {
   const compativeis: UsinaCompativel[] = [];
   const recusadas: UsinaRecusada[] = [];
   const consumo = Number.isFinite(perfil.consumoKwh) ? perfil.consumoKwh : 0;
-  for (const u of USINAS) {
+  for (const u of usinas) {
     if (!perfil.distribuidora) { recusadas.push({ nome: u.nome, motivo: "Distribuidora não informada" }); continue; }
     const desc = u.desconto(perfil.distribuidora, consumo);
     if (!desc) { recusadas.push({ nome: u.nome, motivo: `Não atende ${nomeDistribuidora(perfil.distribuidora)}` }); continue; }
