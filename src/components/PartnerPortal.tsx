@@ -904,12 +904,17 @@ export default function PartnerPortal({
   const isEnergiaOnly = isAssessorEnergia(currentPartner?.plano) || isRepresentante;
   // Fluxo de capacitação (22 dias, horas, avaliação) é exclusivo do Assessor de Energia
   const isAssessorCapacitacao = isEnergiaOnly && !isRepresentante;
+  // "Minha Rede" é exclusiva de Representante Comercial e Parceiro Master
+  const podeVerMinhaRede = isRepresentante || isFranquiaDigital(currentPartner?.plano);
   // Assessor de Energia: abre direto em Leads Energia e nunca permanece em abas de crédito
   useEffect(() => {
-    if (isEnergiaOnly && !["energia", "caca-leads", "perfil", "terms", "minha-rede"].includes(activeTab)) {
+    const abasPermitidasEnergia = isRepresentante
+      ? ["energia", "caca-leads", "perfil", "terms", "minha-rede"]
+      : ["energia", "caca-leads", "perfil", "terms"];
+    if (isEnergiaOnly && !abasPermitidasEnergia.includes(activeTab)) {
       setActiveTab("energia");
     }
-  }, [isEnergiaOnly, activeTab]);
+  }, [isEnergiaOnly, isRepresentante, activeTab]);
   // Aparência (Claro / Tecnológico) — apenas visual, persistida no navegador
   const [theme, setTheme] = useState<"light" | "dark">("dark");
 
@@ -5578,7 +5583,7 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
         </button>
       )}
 
-      {(isEnergiaOnly || isFranquiaDigital(currentPartner?.plano)) && (
+      {podeVerMinhaRede && (
         <button
           onClick={() => { handleTabClick("minha-rede"); setMobileMenuOpen(false); }}
           className={`soft-nav-item justify-between text-left group ${activeTab === "minha-rede" ? "soft-nav-item-active" : ""}`}
@@ -10045,7 +10050,7 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                 </motion.div>
               )}
 
-              {activeTab === "minha-rede" && currentPartner?.id && (
+              {activeTab === "minha-rede" && podeVerMinhaRede && currentPartner?.id && (
                 <motion.div key="minha-rede-tab" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
                   <MinhaRedeEnergia parceiroId={currentPartner.id} />
                 </motion.div>
