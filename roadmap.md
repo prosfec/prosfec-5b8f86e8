@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Atualizar Usina 121 e suportar adesão, antecipação e recorrência configuráveis em todas as usinas
+- [x] Testar faixas, base comum e compatibilidade do catálogo (158 testes; formulário isolado desktop/celular)
+- [ ] Conferir novo fechamento e gravação com conta ADM real — sem sessão Firebase disponível; antecipação e recorrência permanecem informativas, sem liquidação automática
+
 - [x] Exigir distribuidora na solicitação de cotação e criar card Fintech Premium compartilhado, com atalho exclusivo da Mesa
 - [x] Validar requisitos, histórico legado e estados do card (125 testes; conferência visual isolada claro/escuro e celular); encaminhar regra Firebase atualizada
 - [ ] Publicar a regra de distribuidora obrigatória no Firebase — ação do usuário no Console

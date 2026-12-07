@@ -3,7 +3,23 @@ import type { CicloPagamentoEnergia } from "./comissoesEnergia";
 
 export interface FaixaDesconto { de: number; ate: number | null; pct: number; maximo: number; detalhe: string }
 export interface AtendimentoUsina { distribuidora: DistribuidoraId; disponibilidade: Disponibilidade | null; faixas: FaixaDesconto[] }
-export interface ComissaoUsina { tipo: "fixa" | "escalonada"; pct: number; faixas: { ate: number | null; pct: number }[]; ciclo: CicloPagamentoEnergia }
+export interface ComissaoUsina {
+  tipo: "fixa" | "escalonada"; pct: number;
+  faixas: { ate: number | null; pct: number; antecipacaoPct?: number }[];
+  ciclo: CicloPagamentoEnergia; criterio?: "kwh" | "reais";
+  minimo?: number; antecipacaoPct?: number; recorrenciaPct?: number; versaoModelo?: 2;
+}
+export const comissaoUsina121 = (): ComissaoUsina => ({
+  tipo: "escalonada", criterio: "kwh", minimo: 250, pct: 30,
+  faixas: [{ ate: 5000, pct: 30, antecipacaoPct: 10 }, { ate: 10000, pct: 35, antecipacaoPct: 15 }, { ate: null, pct: 40, antecipacaoPct: 20 }],
+  recorrenciaPct: 1, ciclo: "quinzenal", versaoModelo: 2,
+});
+
+/** Upgrade only the pre-model commission for 121, without changing other commercial conditions. */
+export function atualizarModeloComissao121(c: CatalogoUsinas): CatalogoUsinas {
+  return { ...c, usinas: c.usinas.map(u => (u.id === "121" || u.nome === "Usina 121") && u.comissao.versaoModelo !== 2
+    ? { ...u, comissao: comissaoUsina121() } : u) };
+}
 export interface ConfigUsina {
   id: string; nome: string; ativa: boolean; consumoMinimo: number; faturaMinima: number;
   aceitaPlaca: boolean; excedenteMinimo: number; fatura: string; mensalidade: string;
@@ -22,10 +38,9 @@ export function catalogoInicial(): CatalogoUsinas {
       faturaMinima: u.faturaMinima || 0, aceitaPlaca: u.placa.aceita,
       excedenteMinimo: u.placa.aceita ? u.placa.excedenteMinimo : 0,
       fatura: u.fatura, mensalidade: "Conforme consumo", serasa: u.serasa, tarifa: u.tarifa, regras: u.regras,
-      comissao: {
-        tipo: numero === 121 ? "escalonada" : "fixa", pct: numero === 120 ? 25 : numero === 121 ? 15 : 40,
-        faixas: numero === 121 ? [{ ate: 3000, pct: 15 }, { ate: 10000, pct: 20 }, { ate: 20000, pct: 25 }, { ate: 50000, pct: 30 }, { ate: null, pct: 35 }] : [],
-        ciclo: numero === 121 ? "mensal_20" : numero === 120 ? "mensal_25" : "semanal",
+      comissao: numero === 121 ? comissaoUsina121() : {
+        tipo: "fixa", pct: numero === 120 ? 25 : 40, faixas: [],
+        ciclo: numero === 120 ? "mensal_25" : "semanal",
       },
       atendimentos: DISTRIBUIDORAS.flatMap(d => {
         if (!u.desconto(d.id, 0)) return [];
@@ -76,11 +91,17 @@ export function validarCatalogo(c: CatalogoUsinas): void {
     if (!["com", "sem"].includes(u.tarifa)) erro("Selecione a regra tarifária.");
     if (!["fixa", "escalonada"].includes(u.comissao.tipo) || !["mensal_20", "mensal_25", "semanal", "quinzenal"].includes(u.comissao.ciclo)) erro("Comissão ou ciclo inválido.");
     numero(u.comissao.pct, "Comissão (%)", 100);
+    if (u.comissao.criterio !== undefined && !["kwh", "reais"].includes(u.comissao.criterio)) erro("Critério de comissão inválido.");
+    if (u.comissao.versaoModelo !== undefined && u.comissao.versaoModelo !== 2) erro("Versão de comissão inválida.");
+    numero(u.comissao.minimo ?? 0, "Mínimo da comissão");
+    numero(u.comissao.antecipacaoPct ?? 0, "Antecipação (%)", 100);
+    numero(u.comissao.recorrenciaPct ?? 0, "Recorrência (%)", 100);
     if (u.comissao.tipo === "escalonada") {
       if (!u.comissao.faixas.length || u.comissao.faixas.length > 50) erro("Cadastre as faixas da comissão.");
-      let anterior = 0;
+      let anterior = u.comissao.minimo ?? 0;
       u.comissao.faixas.forEach((f, i) => {
         numero(f.pct, "Comissão da faixa (%)", 100);
+        numero(f.antecipacaoPct ?? 0, "Antecipação da faixa (%)", 100);
         if (i === u.comissao.faixas.length - 1) { if (f.ate !== null) erro("A última faixa da comissão deve ser sem limite."); }
         else { if (f.ate === null || !Number.isFinite(f.ate) || f.ate <= anterior) return erro("Os limites de comissão devem ser crescentes."); anterior = f.ate; }
       });

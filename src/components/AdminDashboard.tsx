@@ -3354,6 +3354,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
       ...(energiaFechamentoUsina ? { usinaFechamento: energiaFechamentoUsina } : {}),
       ...(calc?.pctVendedor != null ? { comissaoParceiroPct: calc.pctVendedor } : {}),
       ...(calc?.ciclo ? { cicloPagamento: calc.ciclo } : {}),
+      ...(calc && calc.base > 0 ? { comissionamentoSnapshot: { ...calc, adesaoRegistrada: comissaoParceiro, usina: energiaFechamentoUsina, kwh: consumoKwhMes, tarifa: tarifaKwh, descontoPct: descontoAplicado } } : {}),
       ...(energiaFechamentoIndicador && bonus > 0 ? {
         patrocinadorId: energiaFechamentoIndicador.id,
         patrocinadorNome: energiaFechamentoIndicador.nome,
@@ -5393,7 +5394,10 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                 {calculoFechamento && calculoFechamento.base > 0 && (
                                   <div className="rounded-lg bg-white border border-amber-200 px-2.5 py-2 text-[11px] text-slate-700 space-y-0.5">
                                     <p><strong>Base faturada:</strong> {formatCurrencyBRL(calculoFechamento.base)}</p>
-                                    {calculoFechamento.pctVendedor !== null && <p><strong>Comissão do vendedor:</strong> {formatCurrencyBRL(calculoFechamento.comissaoVendedor)} ({calculoFechamento.pctVendedor}% — {energiaFechamentoUsina})</p>}
+                                    {calculoFechamento.faixa && <p><strong>Faixa:</strong> {calculoFechamento.faixa.de === 0 || calculoFechamento.faixa.de === 250 ? "De" : "Acima de"} {calculoFechamento.faixa.de.toLocaleString("pt-BR")}{calculoFechamento.faixa.ate !== null ? ` até ${calculoFechamento.faixa.ate.toLocaleString("pt-BR")}` : " (sem limite)"} {calculoFechamento.faixa.criterio === "kwh" ? "kWh" : "R$"}</p>}
+                                    {calculoFechamento.pctVendedor !== null && <p><strong>Adesão do vendedor:</strong> {formatCurrencyBRL(calculoFechamento.comissaoVendedor)} ({calculoFechamento.pctVendedor}% — {energiaFechamentoUsina})</p>}
+                                    {calculoFechamento.antecipacaoPct > 0 && <p><strong>Antecipação — 1º boleto pago:</strong> {formatCurrencyBRL(calculoFechamento.antecipacaoPrimeiroBoleto)} ({calculoFechamento.antecipacaoPct}%, não incluída na adesão)</p>}
+                                    {calculoFechamento.recorrenciaPct > 0 && <p><strong>Recorrência estimada:</strong> {formatCurrencyBRL(calculoFechamento.recorrenciaEstimada)} ({calculoFechamento.recorrenciaPct}% sobre cada boleto pago em dia; depende do valor efetivamente quitado)</p>}
                                     {calculoFechamento.ciclo && <p><strong>Ciclo:</strong> {ROTULO_CICLO[calculoFechamento.ciclo]}</p>}
                                     {calculoFechamento.bonusRede > 0 && <p><strong>Bônus de rede:</strong> {formatCurrencyBRL(calculoFechamento.bonusRede)} ({BONUS_REDE_PCT}% para {energiaFechamentoIndicador?.nome || "o indicador"})</p>}
                                   </div>

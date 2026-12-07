@@ -10,7 +10,7 @@ function Campo({ rotulo, valor, onChange, numero = false, max = 10000 }: { rotul
   return <label>{rotulo}<input required type={numero ? "number" : "text"} min={numero ? 0 : undefined} step={numero ? "any" : undefined} maxLength={max} value={Number.isNaN(valor) ? "" : valor} onChange={e => onChange(e.target.value)} /></label>;
 }
 const num = (v: string) => v === "" ? NaN : Number(v);
-export const novaUsina = (): ConfigUsina => ({ id: crypto.randomUUID(), nome: "", ativa: true, consumoMinimo: 0, faturaMinima: 0, aceitaPlaca: false, excedenteMinimo: 0, fatura: "", mensalidade: "Conforme consumo", serasa: "", tarifa: "com", regras: "", comissao: { tipo: "fixa", pct: 0, faixas: [{ ate: null, pct: 0 }], ciclo: "semanal" }, atendimentos: [] });
+export const novaUsina = (): ConfigUsina => ({ id: crypto.randomUUID(), nome: "", ativa: true, consumoMinimo: 0, faturaMinima: 0, aceitaPlaca: false, excedenteMinimo: 0, fatura: "", mensalidade: "Conforme consumo", serasa: "", tarifa: "com", regras: "", comissao: { tipo: "fixa", pct: 0, faixas: [{ ate: null, pct: 0, antecipacaoPct: 0 }], criterio: "reais", minimo: 0, antecipacaoPct: 0, recorrenciaPct: 0, ciclo: "semanal", versaoModelo: 2 }, atendimentos: [] });
 
 export default function EditorUsina({ inicial, salvando, erro, onClose, onSave }: { inicial: ConfigUsina; salvando: boolean; erro: string; onClose: () => void; onSave: (u: ConfigUsina) => void }) {
   const [u, setU] = useState<ConfigUsina>(() => structuredClone(inicial));
@@ -26,7 +26,7 @@ export default function EditorUsina({ inicial, salvando, erro, onClose, onSave }
     <Dialog.Overlay className="simulacao-overlay" />
     <Dialog.Content aria-describedby={undefined} className="simulacao-modal usina-editor" onPointerDownOutside={e => e.preventDefault()} onEscapeKeyDown={e => { if (salvando) e.preventDefault(); }}>
       <header className="simulacao-modal-head"><div><p className="simulacao-eyebrow">PROSFEC ENERGY · CATÁLOGO</p><Dialog.Title className="flex items-center gap-2 text-lg font-bold"><Zap size={20} />{inicial.nome ? `Editar ${inicial.nome}` : "Nova usina"}</Dialog.Title></div><Button type="button" variant="ghost" size="icon" aria-label="Fechar edição de usina" title="Fechar" disabled={salvando} onClick={onClose}><X /></Button></header>
-      <form className="simulacao-form" onSubmit={e => { e.preventDefault(); onSave({ ...u, nome: u.nome.trim() }); }}>
+      <form className="simulacao-form" onSubmit={e => { e.preventDefault(); onSave({ ...u, nome: u.nome.trim(), comissao: { ...u.comissao, versaoModelo: 2 } }); }}>
         <fieldset disabled={salvando} className="usina-fields">
           <section><h3>Dados e elegibilidade</h3><div className="usina-grid">
             <Campo rotulo="Nome da usina" valor={u.nome} max={200} onChange={nome => alterar({ nome })} />
@@ -44,16 +44,20 @@ export default function EditorUsina({ inicial, salvando, erro, onClose, onSave }
             <label className="usina-full">Regras operacionais<textarea required rows={4} maxLength={10000} value={u.regras} onChange={e => alterar({ regras: e.target.value })} /></label>
           </div></section>
           <section><h3>Comissão do vendedor</h3><div className="usina-grid">
-            <label>Tipo de comissão<select value={u.comissao.tipo} onChange={e => alterar({ comissao: { ...u.comissao, tipo: e.target.value as "fixa" | "escalonada", faixas: u.comissao.faixas.length ? u.comissao.faixas : [{ ate: null, pct: u.comissao.pct }] } })}><option value="fixa">Percentual fixo</option><option value="escalonada">Escalonada por base faturada (R$)</option></select></label>
+            <label>Tipo de comissão<select value={u.comissao.tipo} onChange={e => alterar({ comissao: { ...u.comissao, tipo: e.target.value as "fixa" | "escalonada", faixas: u.comissao.faixas.length ? u.comissao.faixas : [{ ate: null, pct: u.comissao.pct }] } })}><option value="fixa">Percentual fixo</option><option value="escalonada">Escalonada por faixas</option></select></label>
             <label>Ciclo de pagamento<select value={u.comissao.ciclo} onChange={e => alterar({ comissao: { ...u.comissao, ciclo: e.target.value as CicloPagamentoEnergia } })}>{Object.entries(ROTULO_CICLO).map(([id, texto]) => <option key={id} value={id}>{texto}</option>)}</select></label>
-            {u.comissao.tipo === "fixa" && <Campo rotulo="Comissão (%)" numero valor={u.comissao.pct} onChange={v => alterar({ comissao: { ...u.comissao, pct: num(v) } })} />}
+            <label>Critério das faixas<select value={u.comissao.criterio ?? "reais"} onChange={e => alterar({ comissao: { ...u.comissao, criterio: e.target.value as "kwh" | "reais" } })}><option value="reais">Base faturada (R$)</option><option value="kwh">Produção compensável (kWh)</option></select></label>
+            <Campo rotulo={`Mínimo para comissão (${u.comissao.criterio === "kwh" ? "kWh" : "R$"})`} numero valor={u.comissao.minimo ?? 0} onChange={v => alterar({ comissao: { ...u.comissao, minimo: num(v) } })} />
+            {u.comissao.tipo === "fixa" && <><Campo rotulo="Adesão (%)" numero valor={u.comissao.pct} onChange={v => alterar({ comissao: { ...u.comissao, pct: num(v) } })} /><Campo rotulo="Antecipação no 1º boleto pago (%)" numero valor={u.comissao.antecipacaoPct ?? 0} onChange={v => alterar({ comissao: { ...u.comissao, antecipacaoPct: num(v) } })} /></>}
+            <Campo rotulo="Recorrência — boletos pagos em dia (%)" numero valor={u.comissao.recorrenciaPct ?? 0} onChange={v => alterar({ comissao: { ...u.comissao, recorrenciaPct: num(v) } })} />
           </div>
           {u.comissao.tipo === "escalonada" && <div className="usina-bands">{u.comissao.faixas.map((f, i) => <div className="usina-band" key={i}>
-            <span className="simulacao-muted">{i === 0 ? "De R$ 0" : `Acima de R$ ${u.comissao.faixas[i - 1]?.ate}`}</span>
-            {f.ate === null ? <span className="simulacao-muted">Sem limite</span> : <Campo rotulo="Até (R$)" numero valor={f.ate} onChange={v => alterar({ comissao: { ...u.comissao, faixas: u.comissao.faixas.map((x, n) => n === i ? { ...x, ate: num(v) } : x) } })} />}
-            <Campo rotulo="Comissão da faixa (%)" numero valor={f.pct} onChange={v => alterar({ comissao: { ...u.comissao, faixas: u.comissao.faixas.map((x, n) => n === i ? { ...x, pct: num(v) } : x) } })} />
+            <div className="grid gap-2"><span className="simulacao-muted">{i === 0 ? `De ${u.comissao.minimo ?? 0}` : `Acima de ${u.comissao.faixas[i - 1]?.ate}`} {u.comissao.criterio === "kwh" ? "kWh" : "R$"}</span>
+            {f.ate === null ? <span className="simulacao-muted">Sem limite</span> : <Campo rotulo={`Até (${u.comissao.criterio === "kwh" ? "kWh" : "R$"})`} numero valor={f.ate} onChange={v => alterar({ comissao: { ...u.comissao, faixas: u.comissao.faixas.map((x, n) => n === i ? { ...x, ate: num(v) } : x) } })} />}</div>
+            <Campo rotulo="Adesão da faixa (%)" numero valor={f.pct} onChange={v => alterar({ comissao: { ...u.comissao, faixas: u.comissao.faixas.map((x, n) => n === i ? { ...x, pct: num(v) } : x) } })} />
+            <Campo rotulo="Antecipação no 1º boleto pago (%)" numero valor={f.antecipacaoPct ?? u.comissao.antecipacaoPct ?? 0} onChange={v => alterar({ comissao: { ...u.comissao, faixas: u.comissao.faixas.map((x, n) => n === i ? { ...x, antecipacaoPct: num(v) } : x) } })} />
             {u.comissao.faixas.length > 1 && <Button type="button" variant="ghost" size="icon" title="Remover faixa" aria-label={`Remover faixa de comissão ${i + 1}`} onClick={() => { const faixas = u.comissao.faixas.filter((_, n) => n !== i); const ultima = faixas[faixas.length - 1]; if (ultima) ultima.ate = null; alterar({ comissao: { ...u.comissao, faixas } }); }}><Trash2 /></Button>}
-          </div>)}<Button type="button" variant="outline" size="sm" onClick={() => { const faixas = u.comissao.faixas.map(f => ({ ...f })); const ultima = faixas[faixas.length - 1]; if (!ultima) return; ultima.ate = (faixas[faixas.length - 2]?.ate ?? 0) + 1000; faixas.push({ ate: null, pct: ultima.pct }); alterar({ comissao: { ...u.comissao, faixas } }); }}><Plus />Adicionar faixa de comissão</Button></div>}
+          </div>)}<Button type="button" variant="outline" size="sm" onClick={() => { const faixas = u.comissao.faixas.map(f => ({ ...f })); const ultima = faixas[faixas.length - 1]; if (!ultima) return; ultima.ate = (faixas[faixas.length - 2]?.ate ?? u.comissao.minimo ?? 0) + 1000; faixas.push({ ...ultima, ate: null }); alterar({ comissao: { ...u.comissao, faixas } }); }}><Plus />Adicionar faixa de comissão</Button></div>}
           <p className="usina-note">Bônus de rede: 5% sobre kWh × tarifa × (1 − desconto), somente para o indicador direto.</p>
           </section>
           <section><h3>Distribuidoras e descontos</h3><div className="usina-add-distributor">

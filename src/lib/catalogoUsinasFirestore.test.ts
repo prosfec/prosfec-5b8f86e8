@@ -37,4 +37,22 @@ describe("persistência do catálogo (Firestore simulado)", () => {
     mocks.dados = { ...catalogoInicial(), versao: 2 };
     await expect(carregarCatalogoUsinas()).rejects.toThrow(/Catálogo inválido/); expect(mocks.writes).toHaveLength(0);
   });
+  it("atualiza comissão legada da 121 sem gravação na leitura ou alteração das outras condições", async () => {
+    const c = catalogoInicial(); const u = c.usinas.find(u => u.id === "121"); if (!u) throw new Error("Usina ausente");
+    u.comissao = { tipo: "escalonada", pct: 15, faixas: [{ ate: 3000, pct: 15 }, { ate: null, pct: 35 }], ciclo: "mensal_20" };
+    mocks.dados = { ...c, revisao: 8 };
+    const lido = await carregarCatalogoUsinas();
+    expect(lido.revisao).toBe(8); expect(mocks.writes).toHaveLength(0);
+    expect(lido.usinas.find(u => u.id === "121")).toEqual({ ...u, comissao: catalogoInicial().usinas.find(u => u.id === "121")?.comissao });
+    expect(lido.usinas.filter(u => u.id !== "121")).toEqual(c.usinas.filter(u => u.id !== "121"));
+    const editada = lido.usinas.find(u => u.id === "121"); if (!editada) throw new Error("Usina ausente");
+    await salvarUsina(editada, 8);
+    expect((await carregarCatalogoUsinas()).revisao).toBe(9);
+    expect(mocks.writes).toHaveLength(1);
+  });
+  it("preserva futuras alterações do ADM no modelo já atualizado da 121", async () => {
+    const c = catalogoInicial(); const u = c.usinas.find(u => u.id === "121"); if (!u) throw new Error("Usina ausente");
+    u.comissao.recorrenciaPct = 2; mocks.dados = c;
+    expect((await carregarCatalogoUsinas()).usinas.find(u => u.id === "121")?.comissao.recorrenciaPct).toBe(2);
+  });
 });

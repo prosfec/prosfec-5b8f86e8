@@ -1,12 +1,12 @@
 import { doc, getDoc, runTransaction, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "../firebase";
-import { atualizarUsina, catalogoInicial, validarCatalogo, type CatalogoUsinas, type ConfigUsina } from "./configuracaoUsinas";
+import { atualizarUsina, atualizarModeloComissao121, catalogoInicial, validarCatalogo, type CatalogoUsinas, type ConfigUsina } from "./configuracaoUsinas";
 
 const referencia = () => doc(db, "configuracoes", "catalogo_usinas");
 function lerDados(dados: unknown): CatalogoUsinas {
   const c = dados as CatalogoUsinas;
   validarCatalogo(c);
-  return { versao: 1, revisao: c.revisao, usinas: c.usinas };
+  return atualizarModeloComissao121({ versao: 1, revisao: c.revisao, usinas: c.usinas });
 }
 export async function carregarCatalogoUsinas(): Promise<CatalogoUsinas> {
   const snap = await getDoc(referencia());

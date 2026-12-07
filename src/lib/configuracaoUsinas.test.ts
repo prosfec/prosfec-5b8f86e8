@@ -34,11 +34,32 @@ describe("catálogo editável de usinas", () => {
     const c = catalogoInicial(); const u = c.usinas.find(u => u.id === "121"); if (!u) throw new Error("Usina ausente");
     const atualizado = atualizarUsina(c, { ...u, ativa: false });
     expect(recomendarUsinas({ distribuidora: "equatorial-go", consumoKwh: 1000, possuiPlaca: false }, usinasDoCatalogo(atualizado)).compativeis.some(u => u.nome === "Usina 121")).toBe(false);
-    expect(calcularComissaoEnergia("Usina 121", 1000, 1, 0, false, atualizado.usinas).pctVendedor).toBe(15);
+    expect(calcularComissaoEnergia("Usina 121", 1000, 1, 0, false, atualizado.usinas).pctVendedor).toBe(30);
   });
   it("rejeita nomes duplicados", () => {
     const c = catalogoInicial(); const u = c.usinas[0]; if (!u) throw new Error("Usina ausente");
     expect(() => atualizarUsina(c, { ...u, id: "duplicada" })).toThrow(/Já existe/);
+  });
+  it("nova usina pode configurar faixas por kWh, antecipação e recorrência", () => {
+    const c = catalogoInicial(); const base = c.usinas.find(u => u.id === "121"); if (!base) throw new Error("Usina ausente");
+    const salvo = atualizarUsina(c, { ...structuredClone(base), id: "nova", nome: "Nova usina" });
+    const relido = JSON.parse(JSON.stringify(salvo));
+    expect(() => validarCatalogo(relido)).not.toThrow();
+    expect(calcularComissaoEnergia("Nova usina", 5001, 0.85, 20, true, relido.usinas)).toMatchObject({ pctVendedor: 35, antecipacaoPct: 15, recorrenciaPct: 1, ciclo: "quinzenal" });
+  });
+  it("modelo por reais preserva o critério monetário e aceita antecipação fixa", () => {
+    const c = catalogoInicial(); const u = c.usinas.find(u => u.id === "120"); if (!u) throw new Error("Usina ausente");
+    u.comissao = { tipo: "escalonada", pct: 25, criterio: "reais", faixas: [{ ate: 1000, pct: 25 }, { ate: null, pct: 40 }], antecipacaoPct: 10, recorrenciaPct: 1, ciclo: "mensal_25" };
+    expect(() => validarCatalogo(c)).not.toThrow();
+    expect(calcularComissaoEnergia(u.nome, 5001, 0.1, 0, false, c.usinas)).toMatchObject({ pctVendedor: 25, antecipacaoPct: 10, recorrenciaEstimada: 5 });
+  });
+  it("rejeita percentuais inválidos de antecipação e recorrência", () => {
+    for (const campo of ["antecipacaoPct", "recorrenciaPct"] as const) {
+      const c = catalogoInicial(); const u = c.usinas[0]; if (!u) throw new Error("Usina ausente");
+      u.comissao[campo] = 101; expect(() => validarCatalogo(c)).toThrow(/entre 0 e 100/);
+    }
+    const c = catalogoInicial(); const f = c.usinas.find(u => u.id === "121")?.comissao.faixas[0]; if (!f) throw new Error("Faixa ausente");
+    f.antecipacaoPct = -1; expect(() => validarCatalogo(c)).toThrow(/Antecipação/);
   });
   it("permite cadastrar e editar o ciclo quinzenal, mantendo os ciclos anteriores", () => {
     const original = catalogoInicial();
