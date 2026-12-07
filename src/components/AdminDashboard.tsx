@@ -5,7 +5,6 @@ import { CardPropostasChatEnergia } from "./CardPropostasChatEnergia";
 import { CardSolicitacaoCotacaoEnergia } from "./CardSolicitacaoCotacaoEnergia";
 import { ehSolicitacaoCotacaoSolar } from "../lib/solicitacaoCotacaoSolar";
 import { Button } from "./ui/button";
-import { empresasFechamentoSimulacao } from "../lib/validacaoFichaSolar";
 import { calcularComissaoEnergia, numeroUsina, ROTULO_CICLO, BONUS_REDE_PCT } from "../lib/comissoesEnergia";
 import AdminUsinasTab from "./AdminUsinasTab";
 import { useCatalogoUsinas } from "../hooks/useCatalogoUsinas";
@@ -3220,7 +3219,6 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
   }
 
   // ⚡ Energia Solar — helpers da esteira comercial
-  const EMPRESAS_FECHAMENTO_ENERGIA = ["Sunne", "Serena", "AlugSol"];
   const ENERGIA_STATUS_OPTIONS = [
     { value: "novo", label: "Novo" },
     { value: "atendimento", label: "Atendimento" },
@@ -3339,12 +3337,6 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
       toast.error("Informe o consumo (kWh/mês) e a comissão do parceiro.");
       return;
     }
-    const alvoFechamento = leadsEnergia.find(l => l.id === energiaFechamentoLeadId) || {};
-    const empresasFechamento = empresasFechamentoSimulacao(alvoFechamento, EMPRESAS_FECHAMENTO_ENERGIA).filter(e => energiaFechamentoEmpresas.includes(e));
-    if (empresasFechamento.length === 0) {
-      toast.error("Marque ao menos uma empresa onde o contrato foi fechado.");
-      return;
-    }
     const leadId = energiaFechamentoLeadId;
     const tarifaKwh = parseValorBR(energiaFechamentoTarifa);
     const descontoAplicado = parseValorBR(energiaFechamentoDesconto);
@@ -3353,7 +3345,6 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
     await handleUpdateEnergiaStatus(leadId, "concluido", {
       consumoKwhMes,
       comissaoParceiro,
-      empresasFechamento,
       comissaoStatus: "acumulada",
       fechadoEm: new Date().toISOString(),
       fechadoPor: "Mesa PROSFEC",
@@ -5427,25 +5418,6 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                   {energiaFechamentoIndicador && (
                                     <input type="text" inputMode="decimal" aria-label="Bônus de rede (R$)" value={energiaFechamentoBonus} onChange={(e) => setEnergiaFechamentoBonus(e.target.value)} placeholder="Bônus de rede (R$)" className="px-2.5 py-1.5 bg-white border border-amber-200 rounded-lg text-[11px] font-bold text-slate-700" />
                                   )}
-                                </div>
-                                <div>
-                                  <p className="text-[10px] font-black text-amber-700 uppercase tracking-wide mb-1">Fechado com (marque uma ou mais)</p>
-                                  <div className="flex flex-wrap gap-2">
-                                    {empresasFechamentoSimulacao(lead, EMPRESAS_FECHAMENTO_ENERGIA).map(emp => {
-                                      const marcado = energiaFechamentoEmpresas.includes(emp);
-                                      return (
-                                        <label key={emp} className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer select-none ${marcado ? "bg-emerald-600 border-emerald-600 text-white" : "bg-white border-amber-200 text-slate-700"}`}>
-                                          <input
-                                            type="checkbox"
-                                            checked={marcado}
-                                            onChange={() => setEnergiaFechamentoEmpresas(prev => prev.includes(emp) ? prev.filter(x => x !== emp) : [...prev, emp])}
-                                            className="w-3.5 h-3.5 accent-emerald-600 cursor-pointer"
-                                          />
-                                          {emp}
-                                        </label>
-                                      );
-                                    })}
-                                  </div>
                                 </div>
                                 <div className="flex items-center gap-2">
                                   <button

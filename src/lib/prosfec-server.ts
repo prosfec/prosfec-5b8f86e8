@@ -714,12 +714,7 @@ export function createExpressApp() {
         return nomes.includes(nome);
       });
       if (casados.length === 0) return res.json({ ok: false });
-      // Benefícios Sunne só para quem fechou com a Sunne; leads antigos sem marcação mantêm acesso.
-      const temSunne = casados.some((row: any) => {
-        const emps = row.data?.empresasFechamento;
-        return !Array.isArray(emps) || emps.length === 0 || emps.includes("Sunne");
-      });
-      return res.json({ ok: true, temSunne });
+      return res.json({ ok: true });
     } catch (err: any) {
       console.error("[CLUBE] erro na verificação:", err?.message);
       return res.status(500).json({ ok: false, erro: "Não foi possível verificar agora. Tente novamente." });
