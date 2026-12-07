@@ -25,6 +25,7 @@
 
 - [x] Organizar Central Operacional do ADM: Etapa, Ficha, Proposta, Editar valores e Excluir; remover WhatsApp do cliente somente no ADM
 
-- [ ] Criar catálogo editável de usinas no ADM, preservando integralmente os valores atuais
-- [ ] Integrar catálogo salvo à recomendação, regras e comissão de novas vendas
-- [ ] Testar persistência, concorrência, histórico e edição; validar telas disponíveis
+- [x] Criar catálogo editável de usinas no ADM, preservando integralmente os valores atuais
+- [x] Integrar catálogo salvo à recomendação, regras e comissão de novas vendas
+- [x] Testar persistência, concorrência, histórico e edição (146 testes; formulário isolado no navegador)
+- [ ] Conferir a aba Usinas com a conta ADM real — sem sessão Firebase disponível
