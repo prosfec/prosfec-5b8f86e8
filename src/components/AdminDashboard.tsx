@@ -3091,6 +3091,31 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
 
   const paginatedPartners = filteredPartners.slice((partnersPage - 1) * itemsPerPage, partnersPage * itemsPerPage);
 
+  // Converte "1.850,00" ou "1850.00" em número
+  const parseValorBR = (valor: string): number => {
+    let limpo = String(valor || "").replace(/[^\d,.-]/g, "");
+    if (limpo.includes(",")) {
+      // Formato BR: ponto = milhar, vírgula = decimal
+      limpo = limpo.replace(/\./g, "").replace(",", ".");
+    } else if ((limpo.match(/\./g) || []).length > 1 || /\.\d{3}$/.test(limpo)) {
+      // "1.850" ou "1.850.000" → pontos de milhar
+      limpo = limpo.replace(/\./g, "");
+    }
+    // Caso contrário, ponto único com 1-2 casas é decimal ("1850.00")
+    const n = parseFloat(limpo);
+    return Number.isFinite(n) ? n : 0;
+  };
+
+  // Hooks must run before the early returns below.
+  const calculoFechamento = energiaFechamentoLeadId && energiaFechamentoUsina && catalogoUsinas.data && !catalogoUsinas.isError
+    ? calcularComissaoEnergia(energiaFechamentoUsina, parseValorBR(energiaFechamentoFatura), parseValorBR(energiaFechamentoTarifa), parseValorBR(energiaFechamentoDesconto), !!energiaFechamentoIndicador, catalogoUsinas.data.usinas)
+    : null;
+  useEffect(() => {
+    if (!calculoFechamento || calculoFechamento.base <= 0) return;
+    if (calculoFechamento.pctVendedor !== null) setEnergiaFechamentoComissao(calculoFechamento.comissaoVendedor.toFixed(2).replace(".", ","));
+    setEnergiaFechamentoBonus(calculoFechamento.bonusRede > 0 ? calculoFechamento.bonusRede.toFixed(2).replace(".", ",") : "");
+  }, [calculoFechamento?.base, calculoFechamento?.comissaoVendedor, calculoFechamento?.bonusRede]);
+
   if (checkingSession) {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center gap-4 font-sans">
@@ -3213,20 +3238,6 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
     : status === "arquivado" ? "bg-slate-200 text-slate-600 border-slate-300"
     : "bg-amber-100 text-amber-800 border-amber-200";
 
-  // Converte "1.850,00" ou "1850.00" em número
-  const parseValorBR = (valor: string): number => {
-    let limpo = String(valor || "").replace(/[^\d,.-]/g, "");
-    if (limpo.includes(",")) {
-      // Formato BR: ponto = milhar, vírgula = decimal
-      limpo = limpo.replace(/\./g, "").replace(",", ".");
-    } else if ((limpo.match(/\./g) || []).length > 1 || /\.\d{3}$/.test(limpo)) {
-      // "1.850" ou "1.850.000" → pontos de milhar
-      limpo = limpo.replace(/\./g, "");
-    }
-    // Caso contrário, ponto único com 1-2 casas é decimal ("1850.00")
-    const n = parseFloat(limpo);
-    return Number.isFinite(n) ? n : 0;
-  };
 
   // Pré-preenche tarifa/desconto/usina da proposta escolhida e busca o indicador (1ª geração) do vendedor
   const prepararFechamentoComissoes = (alvo: any) => {
@@ -3253,14 +3264,6 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
   };
 
   // Recalcula comissão e bônus sempre que os dados do cálculo mudam (a Mesa pode ajustar depois)
-  const calculoFechamento = energiaFechamentoLeadId && energiaFechamentoUsina && catalogoUsinas.data && !catalogoUsinas.isError
-    ? calcularComissaoEnergia(energiaFechamentoUsina, parseValorBR(energiaFechamentoFatura), parseValorBR(energiaFechamentoTarifa), parseValorBR(energiaFechamentoDesconto), !!energiaFechamentoIndicador, catalogoUsinas.data.usinas)
-    : null;
-  useEffect(() => {
-    if (!calculoFechamento || calculoFechamento.base <= 0) return;
-    if (calculoFechamento.pctVendedor !== null) setEnergiaFechamentoComissao(calculoFechamento.comissaoVendedor.toFixed(2).replace(".", ","));
-    setEnergiaFechamentoBonus(calculoFechamento.bonusRede > 0 ? calculoFechamento.bonusRede.toFixed(2).replace(".", ",") : "");
-  }, [calculoFechamento?.base, calculoFechamento?.comissaoVendedor, calculoFechamento?.bonusRede]);
 
   const limparFechamentoEnergia = () => {
     setEnergiaFechamentoLeadId(null); setEnergiaFechamentoFatura(""); setEnergiaFechamentoComissao(""); setEnergiaFechamentoEmpresas([]);
