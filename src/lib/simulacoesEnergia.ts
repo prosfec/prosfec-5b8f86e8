@@ -1,4 +1,4 @@
-import type { CondicoesUsina } from "./catalogoUsinas";
+import type { CondicoesUsina, OpcaoFidelidade } from "./catalogoUsinas";
 import { doc, runTransaction, arrayUnion, deleteField, type Transaction } from "firebase/firestore";
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { auth, db, storage } from "../firebase";
@@ -26,7 +26,7 @@ async function verificarDono(tx: Transaction, lead: LeadSolar, sessao: Awaited<R
   if (parceiro['authUid'] !== sessao.uid && (!sessao.email || parceiro['email']?.toLowerCase() !== sessao.email)) throw new Error("Você não tem acesso a este lead.");
 }
 
-export interface OfertaDraft { id: string; tipo: "gd" | "alugsol"; empresa: string; desconto: string; economia: string; locacao: string; regras: string; arquivo: File | null; proposta?: CamposPropostaSolar; condicoes?: CondicoesUsina; observacao?: string }
+export interface OfertaDraft { id: string; tipo: "gd" | "alugsol"; empresa: string; desconto: string; economia: string; locacao: string; regras: string; arquivo: File | null; proposta?: CamposPropostaSolar; condicoes?: CondicoesUsina; observacao?: string; opcoesFidelidade?: OpcaoFidelidade[]; fidelidade?: string }
 export async function publicarSimulacoes(leadId: string, pacoteId: string, drafts: OfertaDraft[]) {
   await verificarSessao(true);
   const anterior = await runTransaction(db, async tx => {
@@ -42,7 +42,7 @@ export async function publicarSimulacoes(leadId: string, pacoteId: string, draft
   if (!drafts.length) throw new Error("Adicione pelo menos uma oferta.");
   for (const d of drafts) {
     if (!d.empresa.trim() || !d.regras.trim()) throw new Error("Preencha empresa e regras de todas as ofertas.");
-    if (d.empresa.length > 200 || d.regras.length > 10000 || (d.observacao?.length ?? 0) > 2000 || !["gd", "alugsol"].includes(d.tipo)) throw new Error("Revise empresa, tipo e regras das ofertas.");
+    if (d.empresa.length > 200 || d.regras.length > 10000 || (d.observacao?.length ?? 0) > 2000 || (d.fidelidade?.length ?? 0) > 60 || !["gd", "alugsol"].includes(d.tipo)) throw new Error("Revise empresa, tipo e regras das ofertas.");
     if (d.arquivo) {
       const erro = validarPdfSimulacao(d.arquivo);
       if (erro) throw new Error(erro);
@@ -67,7 +67,7 @@ export async function publicarSimulacoes(leadId: string, pacoteId: string, draft
       const r = ref(storage, `documentos_energia/${leadId}/simulacao_${pacoteId}_${d.id}_${crypto.randomUUID()}.pdf`);
       await uploadBytes(r, arquivo, { contentType: "application/pdf" });
       uploads.push(r);
-      ofertas.push({ id: d.id, pacoteId, tipo: d.tipo, empresa: d.empresa.trim(), desconto: d.desconto.trim(), economia: snapshot ? economiaPropostaSolar(snapshot) : d.economia.trim(), locacao: d.locacao.trim(), regras: d.regras.trim(), pdfUrl: await getDownloadURL(r), pdfNome: arquivo.name, criadaEm: agora, ...(d.condicoes ? { condicoes: d.condicoes } : {}), ...(d.observacao?.trim() ? { observacao: d.observacao.trim() } : {}), ...(snapshot ? { propostaProsfec: snapshot } : {}) });
+      ofertas.push({ id: d.id, pacoteId, tipo: d.tipo, empresa: d.empresa.trim(), desconto: d.desconto.trim(), economia: snapshot ? economiaPropostaSolar(snapshot) : d.economia.trim(), locacao: d.locacao.trim(), regras: d.regras.trim(), pdfUrl: await getDownloadURL(r), pdfNome: arquivo.name, criadaEm: agora, ...(d.condicoes ? { condicoes: d.condicoes } : {}), ...(d.observacao?.trim() ? { observacao: d.observacao.trim() } : {}), ...(d.tipo === "gd" && d.fidelidade?.trim() ? { fidelidade: d.fidelidade.trim() } : {}), ...(snapshot ? { propostaProsfec: snapshot } : {}) });
     }
     const erro = validarOfertasEnergia(ofertas);
     if (erro) throw new Error(erro);

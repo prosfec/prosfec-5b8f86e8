@@ -308,6 +308,14 @@
 .simulacao-campos input:focus, .simulacao-campos textarea:focus { outline: 2px solid var(--color-simulation-action); outline-offset: 2px; }
 .simulacao-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
 .simulacao-check { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.fidelidade-opcoes { display: grid; gap: 8px; }
+.fidelidade-lista { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.fidelidade-chip { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 10px 12px; border: 1px solid var(--color-simulation-border); border-radius: 8px; background: var(--color-simulation-ground); color: var(--color-simulation-ink); font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; transition: border-color .15s, background-color .15s; }
+.fidelidade-chip span { min-width: 0; overflow-wrap: anywhere; }
+.fidelidade-chip strong { flex-shrink: 0; font-size: 16px; color: var(--color-simulation-action); }
+.fidelidade-chip:hover { border-color: var(--color-simulation-action); }
+.fidelidade-chip:focus-visible { outline: 2px solid var(--color-simulation-action); outline-offset: 2px; }
+.fidelidade-chip-ativa { border-color: var(--color-simulation-action); background: color-mix(in oklab, var(--color-simulation-action) 12%, var(--color-simulation-ground)); box-shadow: inset 0 0 0 1px var(--color-simulation-action); }
 .simulacao-check input { accent-color: var(--color-simulation-action); }
 .simulacao-footer { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--color-simulation-border); padding-top: 16px; margin-top: 20px; }
 .simulacao-button { border: 1px solid var(--color-simulation-border); background: var(--color-simulation-surface); color: var(--color-simulation-ink); }

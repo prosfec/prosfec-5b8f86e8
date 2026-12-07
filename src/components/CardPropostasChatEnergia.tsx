@@ -46,6 +46,7 @@ export function CardPropostasChatEnergia({ lead, ofertaIds, assessor = false, au
         <h3>{o.empresa}</h3>
         <div className="simulacao-indicadores">
           {typeof o.desconto === "string" && o.desconto && <div><span>{o.tipo === "gd" ? "Desconto estimado" : "Economia / Projeção"}</span><strong>{o.desconto}{o.tipo === "gd" && !o.desconto.includes("%") ? "%" : ""}</strong></div>}
+          {o.tipo === "gd" && typeof o.fidelidade === "string" && o.fidelidade && <div><span>Fidelidade</span><strong>{o.fidelidade}</strong></div>}
           {typeof o.economia === "string" && o.economia && <div><span>Economia mensal estimada</span><strong>{o.economia.includes("R$") ? o.economia : `R$ ${o.economia}`}</strong></div>}
           {typeof o.locacao === "string" && o.locacao && <div><span>Locação mensal</span><strong>{o.locacao.includes("R$") ? o.locacao : `R$ ${o.locacao}`}</strong></div>}
         </div>

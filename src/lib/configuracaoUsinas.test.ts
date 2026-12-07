@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DISTRIBUIDORAS, recomendarUsinas } from "./catalogoUsinas";
 import { calcularComissaoEnergia } from "./comissoesEnergia";
-import { atualizarUsina, catalogoInicial, usinasDoCatalogo, validarCatalogo } from "./configuracaoUsinas";
+import { atualizarModeloComissao121, atualizarUsina, catalogoInicial, usinasDoCatalogo, validarCatalogo } from "./configuracaoUsinas";
 
 describe("catálogo editável de usinas", () => {
   it("preserva as sete usinas, todos os descontos, limites e condições do catálogo atual", () => {
@@ -77,11 +77,39 @@ describe("catálogo editável de usinas", () => {
   it("rejeita descontos inválidos e faixas de consumo com lacunas", () => {
     const c = catalogoInicial(); const f = c.usinas[0]?.atendimentos[0]?.faixas[0]; if (!f) throw new Error("Faixa ausente");
     f.pct = 120; expect(() => validarCatalogo(c)).toThrow(/Desconto/);
-    f.pct = 20; f.de = 100; expect(() => validarCatalogo(c)).toThrow(/contínuas/);
+    f.pct = 20;
+    const g = c.usinas.flatMap(u => u.atendimentos).find(a => a.faixas.length > 1)?.faixas[1]; if (!g) throw new Error("Faixa ausente");
+    g.de += 1; expect(() => validarCatalogo(c)).toThrow(/contínuas/);
   });
   it("rejeita faixas de comissão fora de ordem", () => {
     const c = catalogoInicial(); const u = c.usinas.find(u => u.id === "121"); if (!u) throw new Error("Usina ausente");
     u.comissao.faixas = [{ ate: 5000, pct: 15 }, { ate: 1000, pct: 20 }, { ate: null, pct: 25 }];
     expect(() => validarCatalogo(c)).toThrow(/crescentes/);
+  });
+});
+
+describe("descontos por fidelidade configuráveis", () => {
+  it("nova usina com 12/24 meses oferece as opções na recomendação", () => {
+    const c = catalogoInicial(); const base = c.usinas[0]; if (!base) throw new Error("Catálogo vazio");
+    const nova = { ...structuredClone(base), id: "130", nome: "Usina 130", consumoMinimo: 0, atendimentos: [{ distribuidora: "light" as const, disponibilidade: null, faixas: [{ de: 300, ate: 1000, pct: 10, f12: 12, f24: 14, maximo: 14, detalhe: "Teste" }, { de: 1000, ate: null, pct: 15, maximo: 15, detalhe: "Teste" }] }] };
+    const r = (consumoKwh: number) => recomendarUsinas({ distribuidora: "light", consumoKwh, possuiPlaca: false }, usinasDoCatalogo(atualizarUsina(c, nova))).compativeis.find(u => u.nome === "Usina 130");
+    expect(r(500)?.fidelidade.map(f => f.pct)).toEqual([10, 12, 14]);
+    expect(r(2000)?.fidelidade).toEqual([]);
+    expect(r(299)).toBeUndefined();
+  });
+  it("rejeita máximo menor que o desconto com fidelidade", () => {
+    const c = catalogoInicial(); const base = c.usinas[0]; if (!base) throw new Error("Catálogo vazio");
+    const nova = { ...structuredClone(base), id: "131", nome: "Usina 131", atendimentos: [{ distribuidora: "light" as const, disponibilidade: null, faixas: [{ de: 0, ate: null, pct: 10, f24: 20, maximo: 10, detalhe: "Teste" }] }] };
+    expect(() => atualizarUsina(c, nova)).toThrow();
+  });
+  it("catálogo salvo antes da tabela recebe as faixas novas da 121 uma única vez", () => {
+    const c = catalogoInicial(); const u = c.usinas.find(x => x.id === "121"); if (!u) throw new Error("Usina ausente");
+    const { versaoDescontos: _v, ...antigo } = u;
+    const legado = { ...c, usinas: c.usinas.map(x => x.id === "121" ? { ...antigo, atendimentos: [{ distribuidora: "cemig" as const, disponibilidade: null, faixas: [{ de: 0, ate: null, pct: 21, maximo: 28, detalhe: "Antigo" }] }] } : x) };
+    const atualizado = atualizarModeloComissao121(legado).usinas.find(x => x.id === "121");
+    expect(atualizado?.versaoDescontos).toBe(2);
+    expect(atualizado?.atendimentos.map(a => a.distribuidora).sort()).toEqual(["copel", "cpfl-paulista", "enel-rj", "equatorial-go", "equatorial-ma", "light", "neoenergia-elektro"]);
+    const editado = { ...c, usinas: c.usinas.map(x => x.id === "121" ? { ...x, atendimentos: [] } : x) };
+    expect(atualizarModeloComissao121(editado).usinas.find(x => x.id === "121")?.atendimentos).toEqual([]);
   });
 });

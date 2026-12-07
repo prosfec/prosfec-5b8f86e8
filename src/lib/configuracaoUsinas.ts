@@ -1,7 +1,8 @@
-import { DISTRIBUIDORAS, USINAS, type Disponibilidade, type DistribuidoraId, type Usina } from "./catalogoUsinas";
+import { DETALHE_121, DISTRIBUIDORAS, TABELA_121, USINAS, type Disponibilidade, type DistribuidoraId, type Usina } from "./catalogoUsinas";
 import type { CicloPagamentoEnergia } from "./comissoesEnergia";
 
-export interface FaixaDesconto { de: number; ate: number | null; pct: number; maximo: number; detalhe: string }
+/** pct = desconto sem fidelidade; f12/f24 = descontos opcionais com fidelidade de 12/24 meses. */
+export interface FaixaDesconto { de: number; ate: number | null; pct: number; maximo: number; detalhe: string; f12?: number; f24?: number }
 export interface AtendimentoUsina { distribuidora: DistribuidoraId; disponibilidade: Disponibilidade | null; faixas: FaixaDesconto[] }
 export interface ComissaoUsina {
   tipo: "fixa" | "escalonada"; pct: number;
@@ -15,16 +16,30 @@ export const comissaoUsina121 = (): ComissaoUsina => ({
   recorrenciaPct: 1, ciclo: "quinzenal", versaoModelo: 2,
 });
 
-/** Upgrade only the pre-model commission for 121, without changing other commercial conditions. */
+/** Discount table for 121 by distributor, consumption band and loyalty term. */
+export const atendimentosUsina121 = (): AtendimentoUsina[] => DISTRIBUIDORAS.flatMap(d => {
+  const tabela = TABELA_121[d.id];
+  return tabela ? [{ distribuidora: d.id, disponibilidade: null, faixas: tabela.map(([de, ate, pct, f12, f24]) => ({
+    de, ate, pct, maximo: Math.max(pct, f12 ?? 0, f24 ?? 0), detalhe: DETALHE_121,
+    ...(f12 !== undefined ? { f12 } : {}), ...(f24 !== undefined ? { f24 } : {}),
+  })) }] : [];
+});
+
+/** Upgrade only the pre-model commission and discount table for 121, without changing other commercial conditions. */
 export function atualizarModeloComissao121(c: CatalogoUsinas): CatalogoUsinas {
-  return { ...c, usinas: c.usinas.map(u => (u.id === "121" || u.nome === "Usina 121") && u.comissao.versaoModelo !== 2
-    ? { ...u, comissao: comissaoUsina121() } : u) };
+  return { ...c, usinas: c.usinas.map(u => {
+    if (u.id !== "121" && u.nome !== "Usina 121") return u;
+    let v = u;
+    if (v.comissao.versaoModelo !== 2) v = { ...v, comissao: comissaoUsina121() };
+    if (v.versaoDescontos !== 2) v = { ...v, atendimentos: atendimentosUsina121(), versaoDescontos: 2 };
+    return v;
+  }) };
 }
 export interface ConfigUsina {
   id: string; nome: string; ativa: boolean; consumoMinimo: number; faturaMinima: number;
   aceitaPlaca: boolean; excedenteMinimo: number; fatura: string; mensalidade: string;
   serasa: string; tarifa: "com" | "sem"; regras: string;
-  comissao: ComissaoUsina; atendimentos: AtendimentoUsina[];
+  comissao: ComissaoUsina; atendimentos: AtendimentoUsina[]; versaoDescontos?: 2;
 }
 export interface CatalogoUsinas { versao: 1; revisao: number; usinas: ConfigUsina[] }
 
@@ -42,7 +57,8 @@ export function catalogoInicial(): CatalogoUsinas {
         tipo: "fixa", pct: numero === 120 ? 25 : 40, faixas: [],
         ciclo: numero === 120 ? "mensal_25" : "semanal",
       },
-      atendimentos: DISTRIBUIDORAS.flatMap(d => {
+      ...(numero === 121 ? { versaoDescontos: 2 as const } : {}),
+      atendimentos: numero === 121 ? atendimentosUsina121() : DISTRIBUIDORAS.flatMap(d => {
         if (!u.desconto(d.id, 0)) return [];
         const faixas: FaixaDesconto[] = [];
         for (const [i, de] of LIMITES_LEGADOS.entries()) {
@@ -67,7 +83,7 @@ export function usinasDoCatalogo(catalogo: CatalogoUsinas): Usina[] {
     disponibilidade: Object.fromEntries(u.atendimentos.filter(a => a.disponibilidade).map(a => [a.distribuidora, a.disponibilidade])),
     desconto: (d, consumo) => {
       const f = u.atendimentos.find(a => a.distribuidora === d)?.faixas.find(f => consumo >= f.de && (f.ate === null || consumo < f.ate));
-      return f ? { pct: f.pct, maximo: f.maximo, detalhe: f.detalhe } : null;
+      return f ? { pct: f.pct, maximo: f.maximo, detalhe: f.detalhe, ...(f.f12 !== undefined ? { f12: f.f12 } : {}), ...(f.f24 !== undefined ? { f24: f.f24 } : {}) } : null;
     },
   }));
 }
@@ -93,6 +109,7 @@ export function validarCatalogo(c: CatalogoUsinas): void {
     numero(u.comissao.pct, "Comissão (%)", 100);
     if (u.comissao.criterio !== undefined && !["kwh", "reais"].includes(u.comissao.criterio)) erro("Critério de comissão inválido.");
     if (u.comissao.versaoModelo !== undefined && u.comissao.versaoModelo !== 2) erro("Versão de comissão inválida.");
+    if (u.versaoDescontos !== undefined && u.versaoDescontos !== 2) erro("Versão de descontos inválida.");
     numero(u.comissao.minimo ?? 0, "Mínimo da comissão");
     numero(u.comissao.antecipacaoPct ?? 0, "Antecipação (%)", 100);
     numero(u.comissao.recorrenciaPct ?? 0, "Recorrência (%)", 100);
@@ -113,10 +130,13 @@ export function validarCatalogo(c: CatalogoUsinas): void {
       distribuidoras.add(a.distribuidora);
       if (a.disponibilidade !== null && !["Alta", "Média", "Baixa"].includes(a.disponibilidade)) erro("Disponibilidade inválida.");
       if (!Array.isArray(a.faixas) || !a.faixas.length || a.faixas.length > 50) erro("Cadastre as faixas de desconto.");
-      let inicio = 0;
+      // The first band may start above 0 kWh: below it the plant does not serve that distributor.
+      let inicio = a.faixas[0]?.de ?? 0;
       a.faixas.forEach((f, i) => {
         numero(f.de, "Início da faixa"); numero(f.pct, "Desconto (%)", 99.99); numero(f.maximo, "Desconto máximo (%)", 99.99); texto(f.detalhe, "Detalhe do desconto", 1000);
-        if (f.maximo < f.pct || f.de !== inicio) erro("As faixas de desconto devem ser contínuas e o máximo não pode ser menor que o desconto.");
+        if (f.f12 !== undefined) numero(f.f12, "Desconto com 12 meses de fidelidade (%)", 99.99);
+        if (f.f24 !== undefined) numero(f.f24, "Desconto com 24 meses de fidelidade (%)", 99.99);
+        if (f.maximo < Math.max(f.pct, f.f12 ?? 0, f.f24 ?? 0) || f.de !== inicio) erro("As faixas de desconto devem ser contínuas e o máximo não pode ser menor que os descontos da faixa.");
         if (i === a.faixas.length - 1) { if (f.ate !== null) erro("A última faixa de desconto deve ser sem limite."); }
         else { if (f.ate === null || !Number.isFinite(f.ate) || f.ate <= f.de) return erro("Informe limites de consumo crescentes."); inicio = f.ate; }
       });

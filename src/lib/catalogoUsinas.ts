@@ -24,6 +24,7 @@ export const DISTRIBUIDORAS = [
   { id: "equatorial-ma", nome: "Equatorial MA", uf: "MA" },
   { id: "equatorial-pa", nome: "Equatorial PA", uf: "PA" },
   { id: "equatorial-pi", nome: "Equatorial PI", uf: "PI" },
+  { id: "light", nome: "Light", uf: "RJ" },
   { id: "neoenergia-brasilia", nome: "Neoenergia Brasília", uf: "DF" },
   { id: "neoenergia-coelba", nome: "Neoenergia Coelba", uf: "BA" },
   { id: "neoenergia-cosern", nome: "Neoenergia Cosern", uf: "RN" },
@@ -44,7 +45,7 @@ const ALIASES: [DistribuidoraId, string[]][] = [
   ["energisa-ss", ["energisa s s", "energisa ss", "energisa sul", "sul sudeste"]],
   ["equatorial-al", ["equatorial al", "equatorial alagoas"]], ["equatorial-go", ["equatorial go", "equatorial goias"]],
   ["equatorial-ma", ["equatorial ma", "equatorial maranhao", "cemar"]], ["equatorial-pa", ["equatorial pa", "equatorial para", "celpa"]],
-  ["equatorial-pi", ["equatorial pi", "equatorial piaui"]],
+  ["equatorial-pi", ["equatorial pi", "equatorial piaui"]], ["light", ["light"]],
   ["neoenergia-brasilia", ["brasilia", "neoenergia df"]], ["neoenergia-coelba", ["coelba"]], ["neoenergia-cosern", ["cosern"]],
   ["neoenergia-elektro", ["elektro"]], ["neoenergia-pe", ["celpe", "neoenergia pe", "neoenergia pernambuco"]], ["rge", ["rge"]],
 ];
@@ -61,7 +62,15 @@ export function identificarDistribuidora(texto: unknown): DistribuidoraId | null
 export const nomeDistribuidora = (id: DistribuidoraId) => DISTRIBUIDORAS.find(d => d.id === id)?.nome ?? id;
 
 export type Disponibilidade = "Alta" | "Média" | "Baixa";
-interface Desconto { pct: number; detalhe: string; maximo?: number }
+interface Desconto { pct: number; detalhe: string; maximo?: number; f12?: number; f24?: number }
+/** Opções de fidelidade oferecidas pela Mesa para a faixa de consumo do lead. */
+export interface OpcaoFidelidade { id: "sem" | "12" | "24"; rotulo: string; pct: number }
+export const ROTULO_FIDELIDADE: Record<OpcaoFidelidade["id"], string> = { sem: "Sem fidelidade", "12": "12 meses de fidelidade", "24": "24 meses de fidelidade" };
+export function opcoesFidelidade(d: Pick<Desconto, "pct" | "f12" | "f24">): OpcaoFidelidade[] {
+  if (d.f12 === undefined && d.f24 === undefined) return [];
+  return [{ id: "sem" as const, pct: d.pct }, ...(d.f12 !== undefined ? [{ id: "12" as const, pct: d.f12 }] : []), ...(d.f24 !== undefined ? [{ id: "24" as const, pct: d.f24 }] : [])]
+    .map(o => ({ ...o, rotulo: ROTULO_FIDELIDADE[o.id] }));
+}
 export interface Usina {
   nome: string; consumoMinimo: number; faturaMinima?: number;
   placa: { aceita: false } | { aceita: true; excedenteMinimo: number };
@@ -95,19 +104,23 @@ const desconto28 = (d: DistribuidoraId, consumo: number): Desconto | null => {
   }
   return { pct: p[0], detalhe: "Desconto padrão sem fidelidade", maximo: p[2] };
 };
-// Usina 121: tabela própria (Equatorial GO tem desconto padrão de 32% com ou sem fidelidade).
-const PADRAO_121: Partial<Record<DistribuidoraId, [number, number, number]>> = { ...PADRAO_28, "equatorial-go": [32, 32, 32] };
-const SERENA_121: Partial<Record<DistribuidoraId, [number, number, number, number]>> = { ...SERENA_28 };
-delete SERENA_121["equatorial-go"];
+// Usina 121: tabela por distribuidora e faixa de consumo — [de, até (exclusivo) | null, sem fidelidade, 12 meses?, 24 meses?].
+export type FaixaFidelidade = [number, number | null, number, number?, number?];
+export const TABELA_121: Partial<Record<DistribuidoraId, FaixaFidelidade[]>> = {
+  "equatorial-go": [[200, 1000, 18, 20, 21], [1000, 5000, 20, 22, 23], [5000, 10001, 22, 24, 25], [10001, 20001, 24, 26, 28], [20001, null, 25, 28, 30]],
+  "enel-rj": [[200, 1000, 12, 15], [1000, null, 15]],
+  copel: [[250, 1000, 15, 17, 18], [1000, 5000, 18, 20, 21], [5000, 10001, 20, 21, 23], [10001, null, 22, 23, 25]],
+  "cpfl-paulista": [[250, 4001, 12, 15], [4001, null, 15]],
+  "neoenergia-elektro": [[250, 5000, 15, 18, 18], [5000, 10001, 18, 20], [10001, null, 20]],
+  light: [[250, null, 12]],
+  "equatorial-ma": [[250, 1000, 17, 18, 19], [1000, 5000, 18, 19, 20], [5000, null, 20, 21, 22]],
+};
+export const DETALHE_121 = "Desconto pela faixa de consumo (sem fidelidade; 12 e 24 meses quando disponíveis)";
 const desconto121 = (d: DistribuidoraId, consumo: number): Desconto | null => {
-  const p = PADRAO_121[d];
-  if (!p) return null;
-  const s = SERENA_121[d];
-  if (s && consumo >= 1000) {
-    const pct = faixa(consumo, [2000, 5000, 10000], s);
-    if (pct >= p[0]) return { pct, detalhe: "Desconto Especial Serena pela faixa de consumo", maximo: Math.max(pct, p[2]) };
-  }
-  return p[0] === p[2] ? { pct: p[0], detalhe: "Desconto padrão com ou sem fidelidade" } : { pct: p[0], detalhe: "Desconto padrão sem fidelidade", maximo: p[2] };
+  const f = TABELA_121[d]?.find(([de, ate]) => consumo >= de && (ate === null || consumo < ate));
+  if (!f) return null;
+  const [, , pct, f12, f24] = f;
+  return { pct, maximo: Math.max(pct, f12 ?? 0, f24 ?? 0), detalhe: DETALHE_121, ...(f12 !== undefined ? { f12 } : {}), ...(f24 !== undefined ? { f24 } : {}) };
 };
 const REGRAS_28 = "Fatura única, sem portabilidade de titularidade. Exige obrigatoriamente login e senha da distribuidora, mantidos atualizados, para a usina pagar as tarifas mínimas. Desconto fixo (não muda com bandeira tarifária) sobre a tarifa COM impostos. Consulta Serasa/SPC e análise jurídica de CPF e CNPJ; pequenas dívidas podem ser aceitas se não forem críticas. Fidelidade de 1 ou 5 anos aumenta o desconto padrão. Comissão pela média dos últimos 12 meses.";
 
@@ -170,7 +183,7 @@ export const USINAS: Usina[] = [
 export interface PerfilLeadUsina { distribuidora: DistribuidoraId | null; consumoKwh: number; possuiPlaca: boolean; valorFatura?: number }
 export interface UsinaCompativel {
   nome: string; desconto: number; descontoMaximo: number; detalhe: string; fatura: string;
-  disponibilidade: Disponibilidade | null; sobAnalise: boolean; regras: string; condicoes: CondicoesUsina;
+  disponibilidade: Disponibilidade | null; sobAnalise: boolean; regras: string; condicoes: CondicoesUsina; fidelidade: OpcaoFidelidade[];
 }
 /** Os 6 blocos visuais das regras operacionais exibidos ao assessor. */
 export interface CondicoesUsina { fatura: string; mensalidade: string; valorMinimo: string; serasa: string; placaSolar: string; regraTarifaria: string }
@@ -192,14 +205,14 @@ export function recomendarUsinas(perfil: PerfilLeadUsina, usinas: Usina[] = USIN
   for (const u of usinas) {
     if (!perfil.distribuidora) { recusadas.push({ nome: u.nome, motivo: "Distribuidora não informada" }); continue; }
     const desc = u.desconto(perfil.distribuidora, consumo);
-    if (!desc) { recusadas.push({ nome: u.nome, motivo: `Não atende ${nomeDistribuidora(perfil.distribuidora)}` }); continue; }
+    if (!desc) { recusadas.push({ nome: u.nome, motivo: u.desconto(perfil.distribuidora, Number.MAX_SAFE_INTEGER) ? `Consumo abaixo da faixa mínima em ${nomeDistribuidora(perfil.distribuidora)}` : `Não atende ${nomeDistribuidora(perfil.distribuidora)}` }); continue; }
     if (perfil.possuiPlaca && !u.placa.aceita) { recusadas.push({ nome: u.nome, motivo: "Não atende clientes com placa solar" }); continue; }
     const minimo = perfil.possuiPlaca && u.placa.aceita ? u.placa.excedenteMinimo : u.consumoMinimo;
     const minimoEfetivo = Math.max(minimo, u.consumoMinimo);
     if (consumo < minimoEfetivo) { recusadas.push({ nome: u.nome, motivo: perfil.possuiPlaca && u.placa.aceita ? `Com placa solar exige excedente acima de ${minimo.toLocaleString("pt-BR")} kWh` : `Consumo mínimo de ${minimo.toLocaleString("pt-BR")} kWh` }); continue; }
     if (u.faturaMinima && perfil.valorFatura && perfil.valorFatura > 0 && perfil.valorFatura < u.faturaMinima) { recusadas.push({ nome: u.nome, motivo: `Fatura mínima de R$ ${u.faturaMinima.toFixed(2).replace(".", ",")}` }); continue; }
     compativeis.push({
-      nome: u.nome, desconto: desc.pct, descontoMaximo: Math.max(desc.pct, desc.maximo ?? desc.pct), detalhe: desc.detalhe, fatura: u.fatura,
+      nome: u.nome, fidelidade: opcoesFidelidade(desc), desconto: desc.pct, descontoMaximo: Math.max(desc.pct, desc.maximo ?? desc.pct), detalhe: desc.detalhe, fatura: u.fatura,
       disponibilidade: u.disponibilidade?.[perfil.distribuidora] ?? null, sobAnalise: perfil.possuiPlaca, regras: u.regras, condicoes: condicoesDe(u, perfil.possuiPlaca),
     });
   }

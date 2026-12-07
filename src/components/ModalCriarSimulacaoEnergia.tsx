@@ -34,7 +34,8 @@ export default function ModalCriarSimulacaoEnergia({ lead, onClose, onUpdated }:
     const o = ofertas.find(x => x.id === alvo);
     if (!o) return;
     const distribuidora = perfil.distribuidora ? nomeDistribuidora(perfil.distribuidora) : "";
-    alterar(o.id, { empresa: u.nome, desconto: String(u.desconto), economia: "", regras: regrasOfertaUsina(u), condicoes: u.condicoes, proposta: { ...(o.proposta || camposPropostaSolar(lead)), ...(distribuidora ? { distribuidora } : {}), ...(perfil.consumo.trim() ? { consumo: perfil.consumo.trim() } : {}) } });
+    const sem = u.fidelidade.find(f => f.id === "sem");
+    alterar(o.id, { empresa: u.nome, desconto: String(u.desconto), economia: "", opcoesFidelidade: u.fidelidade, fidelidade: sem?.rotulo ?? "", regras: regrasOfertaUsina(u), condicoes: u.condicoes, proposta: { ...(o.proposta || camposPropostaSolar(lead)), ...(distribuidora ? { distribuidora } : {}), ...(perfil.consumo.trim() ? { consumo: perfil.consumo.trim() } : {}) } });
   };
   const alterar = (id: string, updates: Partial<OfertaDraft>) => setOfertas(prev => prev.map(o => o.id === id ? { ...o, ...updates } : o));
   async function enviar(event: React.FormEvent) {
@@ -64,7 +65,12 @@ export default function ModalCriarSimulacaoEnergia({ lead, onClose, onUpdated }:
                 <div className="simulacao-campos">
                   <label className="simulacao-full">Empresa / Usina<input required maxLength={200} value={o.empresa} onChange={e => alterar(o.id, { empresa: e.target.value })} /></label>
                   {o.tipo === "alugsol" && <label>Locação mensal (R$)<input value={o.locacao} maxLength={100} onChange={e => alterar(o.id, { locacao: e.target.value })} /></label>}
-                  <label>{o.tipo === "gd" ? "Desconto (%)" : "Economia / Projeção"}<input maxLength={200} value={o.desconto} onChange={e => alterar(o.id, { desconto: e.target.value })} /></label>
+                  <label>{o.tipo === "gd" ? "Desconto (%)" : "Economia / Projeção"}<input maxLength={200} value={o.desconto} onChange={e => alterar(o.id, { desconto: e.target.value, fidelidade: "" })} /></label>
+                  {o.tipo === "gd" && !!o.opcoesFidelidade?.length && <div className="simulacao-full fidelidade-opcoes" role="radiogroup" aria-label="Opção de fidelidade">
+                    <span className="simulacao-eyebrow">OPÇÃO DE FIDELIDADE</span>
+                    <div className="fidelidade-lista">{o.opcoesFidelidade.map(f => { const ativa = o.fidelidade === f.rotulo; return <button key={f.id} type="button" role="radio" aria-checked={ativa} className={`fidelidade-chip ${ativa ? "fidelidade-chip-ativa" : ""}`} onClick={() => alterar(o.id, { desconto: String(f.pct), economia: "", fidelidade: f.rotulo })}><span>{f.rotulo}</span><strong>{f.pct}%</strong></button>; })}</div>
+                    {!o.fidelidade && <p className="simulacao-muted">Desconto ajustado manualmente — nenhuma fidelidade será informada na proposta.</p>}
+                  </div>}
                   <label>{o.tipo === "gd" && !o.arquivo ? "Economia mensal (R$) — calculada ao enviar" : o.tipo === "alugsol" ? "Economia mensal líquida (R$)" : "Economia mensal estimada (R$)"}<input maxLength={100} value={o.economia} onChange={e => alterar(o.id, { economia: e.target.value })} /></label>
                   {!o.arquivo && <CamposPropostaAutomatica campos={o.proposta || camposPropostaSolar(lead)} onChange={proposta => alterar(o.id, { proposta })} />}
                   <label className="simulacao-full">PDF próprio (opcional)<FileText size={16} /><input key={o.arquivo?.name || "sem-anexo"} type="file" accept="application/pdf,.pdf" onChange={e => { const f = e.target.files?.[0]; if (!f) return; const error = validarPdfSimulacao(f); if (error) { setErro(error); e.target.value = ""; alterar(o.id, { arquivo: null }); return; } setErro(""); alterar(o.id, { arquivo: f }); }} />{o.arquivo && <span className="simulacao-muted break-words">{o.arquivo.name}</span>}</label>

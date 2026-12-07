@@ -47,6 +47,8 @@ export interface OfertaEnergia {
   propostaProsfec?: PropostaSolarSnapshot;
   /** Blocos visuais das regras (ofertas criadas a partir do catálogo). */
   condicoes?: CondicoesUsina; observacao?: string;
+  /** Fidelidade escolhida pela Mesa (ex.: "12 meses de fidelidade"). */
+  fidelidade?: string;
 }
 export function validarOfertasEnergia(ofertas: OfertaEnergia[]): string | null {
   if (!ofertas.length) return "Adicione pelo menos uma oferta.";

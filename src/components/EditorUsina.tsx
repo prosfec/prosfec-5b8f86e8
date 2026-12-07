@@ -9,6 +9,9 @@ import type { ConfigUsina, AtendimentoUsina, FaixaDesconto } from "../lib/config
 function Campo({ rotulo, valor, onChange, numero = false, max = 10000 }: { rotulo: string; valor: string | number; onChange: (v: string) => void; numero?: boolean; max?: number }) {
   return <label>{rotulo}<input required type={numero ? "number" : "text"} min={numero ? 0 : undefined} step={numero ? "any" : undefined} maxLength={max} value={Number.isNaN(valor) ? "" : valor} onChange={e => onChange(e.target.value)} /></label>;
 }
+function CampoOpcional({ rotulo, valor, onChange }: { rotulo: string; valor: number | undefined; onChange: (v: number | undefined) => void }) {
+  return <label>{rotulo}<input type="number" min={0} max={99.99} step="any" placeholder="Não oferece" value={valor ?? ""} onChange={e => onChange(e.target.value === "" ? undefined : Number(e.target.value))} /></label>;
+}
 const num = (v: string) => v === "" ? NaN : Number(v);
 export const novaUsina = (): ConfigUsina => ({ id: crypto.randomUUID(), nome: "", ativa: true, consumoMinimo: 0, faturaMinima: 0, aceitaPlaca: false, excedenteMinimo: 0, fatura: "", mensalidade: "Conforme consumo", serasa: "", tarifa: "com", regras: "", comissao: { tipo: "fixa", pct: 0, faixas: [{ ate: null, pct: 0, antecipacaoPct: 0 }], criterio: "reais", minimo: 0, antecipacaoPct: 0, recorrenciaPct: 0, ciclo: "semanal", versaoModelo: 2 }, atendimentos: [] });
 
@@ -19,8 +22,17 @@ export default function EditorUsina({ inicial, salvando, erro, onClose, onSave }
   const atendimento = (i: number, v: Partial<AtendimentoUsina>) => alterar({ atendimentos: u.atendimentos.map((a, n) => n === i ? { ...a, ...v } : a) });
   const faixa = (i: number, j: number, v: Partial<FaixaDesconto>) => {
     const a = u.atendimentos[i]; if (!a) return;
-    const faixas = a.faixas.map((f, n) => n === j ? { ...f, ...v } : f).map((f, n, fs) => ({ ...f, de: n === 0 ? 0 : fs[n - 1]?.ate ?? f.de }));
+    const faixas = a.faixas.map((f, n) => n === j ? { ...f, ...v } : f).map((f, n, fs) => ({ ...f, de: n === 0 ? f.de : fs[n - 1]?.ate ?? f.de }));
     atendimento(i, { faixas });
+  };
+  // Removes the key when empty: Firestore rejects undefined values.
+  const fidelidade = (i: number, j: number, chave: "f12" | "f24", v: number | undefined) => {
+    const a = u.atendimentos[i]; if (!a) return;
+    atendimento(i, { faixas: a.faixas.map((f, n) => {
+      if (n !== j) return f;
+      const { [chave]: _removido, ...resto } = f;
+      return v === undefined ? resto : { ...resto, [chave]: v, maximo: Math.max(Number.isFinite(v) ? v : 0, f.maximo) };
+    }) });
   };
   return <Dialog.Root open onOpenChange={open => { if (!open && !salvando) onClose(); }}><Dialog.Portal>
     <Dialog.Overlay className="simulacao-overlay" />
@@ -67,9 +79,12 @@ export default function EditorUsina({ inicial, salvando, erro, onClose, onSave }
           {!u.atendimentos.length && <p className="simulacao-muted">Nenhuma distribuidora selecionada.</p>}
           {u.atendimentos.map((a, i) => <details className="usina-distributor" key={a.distribuidora} open={a.faixas.some(f => !f.detalhe)}><summary>{DISTRIBUIDORAS.find(d => d.id === a.distribuidora)?.nome}<span>{a.faixas.map(f => f.pct).join(" / ")}%</span></summary>
             <div className="usina-distributor-head"><label>Disponibilidade<select value={a.disponibilidade ?? ""} onChange={e => atendimento(i, { disponibilidade: (e.target.value || null) as Disponibilidade | null })}><option value="">Não informada</option><option>Alta</option><option>Média</option><option>Baixa</option></select></label><Button type="button" variant="ghost" size="sm" onClick={() => alterar({ atendimentos: u.atendimentos.filter((_, n) => n !== i) })}><Trash2 />Remover distribuidora</Button></div>
-            {a.faixas.map((f, j) => <div className="usina-discount" key={j}><p className="simulacao-muted">Consumo a partir de {f.de} kWh</p><div className="usina-grid">
+            {a.faixas.map((f, j) => <div className="usina-discount" key={j}>{j > 0 && <p className="simulacao-muted">Consumo a partir de {f.de} kWh</p>}<div className="usina-grid">
+              {j === 0 && <Campo rotulo="Consumo a partir de (kWh)" numero valor={f.de} onChange={v => faixa(i, j, { de: num(v) })} />}
               {f.ate !== null ? <Campo rotulo="Até (kWh, exclusivo)" numero valor={f.ate} onChange={v => faixa(i, j, { ate: num(v) })} /> : <span className="simulacao-muted self-center">Sem limite de consumo</span>}
-              <Campo rotulo="Desconto (%)" numero valor={f.pct} onChange={v => faixa(i, j, { pct: num(v), maximo: Math.max(num(v), f.maximo) })} />
+              <Campo rotulo="Sem fidelidade (%)" numero valor={f.pct} onChange={v => faixa(i, j, { pct: num(v), maximo: Math.max(num(v), f.maximo) })} />
+              <CampoOpcional rotulo="12 meses de fidelidade (%)" valor={f.f12} onChange={v => fidelidade(i, j, "f12", v)} />
+              <CampoOpcional rotulo="24 meses de fidelidade (%)" valor={f.f24} onChange={v => fidelidade(i, j, "f24", v)} />
               <Campo rotulo="Desconto máximo (%)" numero valor={f.maximo} onChange={v => faixa(i, j, { maximo: num(v) })} />
               <Campo rotulo="Detalhe do desconto" valor={f.detalhe} max={1000} onChange={detalhe => faixa(i, j, { detalhe })} />
             </div>{a.faixas.length > 1 && <Button type="button" variant="ghost" size="sm" onClick={() => { const fs = a.faixas.filter((_, n) => n !== j).map(f => ({ ...f })); const ultima = fs[fs.length - 1]; if (ultima) ultima.ate = null; atendimento(i, { faixas: fs.map((f, n) => ({ ...f, de: n === 0 ? 0 : fs[n - 1]?.ate ?? 0 })) }); }}><Trash2 />Remover faixa de desconto</Button>}</div>)}

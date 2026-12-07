@@ -28,7 +28,7 @@ export function camposPropostaSolar(lead: LeadSolar): CamposPropostaSolar {
   };
 }
 
-export function prepararPropostaSolar(campos: CamposPropostaSolar, oferta: { id: string; tipo: "gd" | "alugsol"; empresa: string; desconto: string; economia: string; locacao: string }, emissao: string): PropostaSolarSnapshot {
+export function prepararPropostaSolar(campos: CamposPropostaSolar, oferta: { id: string; tipo: "gd" | "alugsol"; empresa: string; desconto: string; economia: string; locacao: string; fidelidade?: string }, emissao: string): PropostaSolarSnapshot {
   const consumoKwh = numeroSolar(campos.consumo), tarifa = numeroSolar(campos.tarifa);
   const descontoPct = oferta.tipo === "gd" ? numeroSolar(oferta.desconto) : 0;
   const disponibilidade = numeroSolar(campos.disponibilidade || "0"), iluminacao = numeroSolar(campos.iluminacao || "0");
@@ -37,7 +37,7 @@ export function prepararPropostaSolar(campos: CamposPropostaSolar, oferta: { id:
   if (oferta.tipo === "gd" && (!Number.isFinite(descontoPct) || descontoPct <= 0 || descontoPct >= 100)) throw new Error("Informe desconto maior que 0 e menor que 100%.");
   if (![disponibilidade, iluminacao].every(v => Number.isFinite(v) && v >= 0)) throw new Error("Os custos fixos devem ser valores válidos, iguais ou maiores que zero.");
   if (!Number.isInteger(validadeDias) || validadeDias < 1 || validadeDias > 90) throw new Error("Informe validade de 1 a 90 dias.");
-  const base = { cliente: campos.cliente.trim(), documento: campos.documento.trim(), cidadeUf: campos.cidadeUf.trim(), distribuidora: campos.distribuidora.trim(), consumoKwh, tarifa, descontoPct, disponibilidade, iluminacao, assessorNome: campos.assessorNome.trim(), assessorWhatsapp: campos.assessorWhatsapp.trim(), validadeDias, numero: oferta.id, emissao, empresa: oferta.empresa.trim(), modalidade: oferta.tipo };
+  const base = { cliente: campos.cliente.trim(), documento: campos.documento.trim(), cidadeUf: campos.cidadeUf.trim(), distribuidora: campos.distribuidora.trim(), consumoKwh, tarifa, descontoPct, disponibilidade, iluminacao, assessorNome: campos.assessorNome.trim(), assessorWhatsapp: campos.assessorWhatsapp.trim(), validadeDias, numero: oferta.id, emissao, empresa: oferta.empresa.trim(), modalidade: oferta.tipo, ...(oferta.tipo === "gd" && oferta.fidelidade?.trim() ? { fidelidade: oferta.fidelidade.trim() } : {}) };
   if (oferta.tipo === "alugsol") {
     const economiaMensalLocacao = numeroSolar(oferta.economia), locacaoMensal = numeroSolar(oferta.locacao);
     if (!Number.isFinite(economiaMensalLocacao) || economiaMensalLocacao <= 0 || !Number.isFinite(locacaoMensal) || locacaoMensal < 0 || economiaMensalLocacao + locacaoMensal > consumoKwh * tarifa || !oferta.locacao.trim()) throw new Error("Informe locação e economia mensal líquida válidas para AlugSol.");

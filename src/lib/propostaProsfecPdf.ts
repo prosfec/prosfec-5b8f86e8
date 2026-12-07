@@ -4,7 +4,7 @@ export interface DadosPropostaProsfec {
   cliente: string; documento: string; cidadeUf: string; distribuidora: string;
   consumoKwh: number; tarifa: number; descontoPct: number; disponibilidade: number; iluminacao: number;
   assessorNome: string; assessorWhatsapp: string; validadeDias: number; numero: string; emissao: Date;
-  empresa?: string; modalidade?: "gd" | "alugsol"; economiaMensalLocacao?: number; locacaoMensal?: number;
+  empresa?: string; fidelidade?: string; modalidade?: "gd" | "alugsol"; economiaMensalLocacao?: number; locacaoMensal?: number;
 }
 
 export function calcularPropostaProsfec(d: Pick<DadosPropostaProsfec, "consumoKwh" | "tarifa" | "descontoPct" | "disponibilidade" | "iluminacao" | "modalidade" | "economiaMensalLocacao" | "locacaoMensal">) {
@@ -65,7 +65,7 @@ export async function gerarPropostaProsfecPdf(d: DadosPropostaProsfec): Promise<
   // 2 — Raio-X financeiro
   p = pdf.addPage([W, H]);
   header(p, "02", "DIAGNÓSTICO TARIFÁRIO", "Comparativo de custo mensal e anual");
-  const kp: [string, string][] = [["CONSUMO MÉDIO MENSAL", `${num(d.consumoKwh)} kWh/mês`], ["TARIFA ESTIMADA", `${brl(d.tarifa)} / kWh`], [d.modalidade === "alugsol" ? "LOCAÇÃO MENSAL" : "DESCONTO APLICADO", d.modalidade === "alugsol" ? brl(d.locacaoMensal || 0) : `${num(d.descontoPct)}% sobre a energia`]];
+  const kp: [string, string][] = [["CONSUMO MÉDIO MENSAL", `${num(d.consumoKwh)} kWh/mês`], ["TARIFA ESTIMADA", `${brl(d.tarifa)} / kWh`], [d.modalidade === "alugsol" ? "LOCAÇÃO MENSAL" : "DESCONTO APLICADO", d.modalidade === "alugsol" ? brl(d.locacaoMensal || 0) : (d.fidelidade ? `${num(d.descontoPct)}% · ${d.fidelidade.replace(/ de fidelidade$/, "")}` : `${num(d.descontoPct)}% sobre a energia`)]];
   const kw = (W - 2 * M - 24) / 3;
   kp.forEach(([k, v], i) => { const x = M + i * (kw + 12); box(p, x, 326, kw, 50); txt(p, k, x + 16, 356, 7.5, b, C.muted); txt(p, v, x + 16, 336, 14, b, C.ink); });
   const cardW = (W - 2 * M - 16) / 2;
