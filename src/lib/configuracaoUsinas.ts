@@ -82,7 +82,7 @@ export function validarCatalogo(c: CatalogoUsinas): void {
       u.comissao.faixas.forEach((f, i) => {
         numero(f.pct, "Comissão da faixa (%)", 100);
         if (i === u.comissao.faixas.length - 1) { if (f.ate !== null) erro("A última faixa da comissão deve ser sem limite."); }
-        else { if (f.ate === null || !Number.isFinite(f.ate) || f.ate <= anterior) erro("Os limites de comissão devem ser crescentes."); anterior = f.ate; }
+        else { if (f.ate === null || !Number.isFinite(f.ate) || f.ate <= anterior) return erro("Os limites de comissão devem ser crescentes."); anterior = f.ate; }
       });
     }
     if (!Array.isArray(u.atendimentos) || !u.atendimentos.length) erro("Selecione pelo menos uma distribuidora.");
@@ -97,7 +97,7 @@ export function validarCatalogo(c: CatalogoUsinas): void {
         numero(f.de, "Início da faixa"); numero(f.pct, "Desconto (%)", 99.99); numero(f.maximo, "Desconto máximo (%)", 99.99); texto(f.detalhe, "Detalhe do desconto", 1000);
         if (f.maximo < f.pct || f.de !== inicio) erro("As faixas de desconto devem ser contínuas e o máximo não pode ser menor que o desconto.");
         if (i === a.faixas.length - 1) { if (f.ate !== null) erro("A última faixa de desconto deve ser sem limite."); }
-        else { if (f.ate === null || !Number.isFinite(f.ate) || f.ate <= f.de) erro("Informe limites de consumo crescentes."); inicio = f.ate; }
+        else { if (f.ate === null || !Number.isFinite(f.ate) || f.ate <= f.de) return erro("Informe limites de consumo crescentes."); inicio = f.ate; }
       });
     }
   }

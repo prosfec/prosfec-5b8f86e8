@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { DISTRIBUIDORAS, recomendarUsinas } from "./catalogoUsinas";
+import { calcularComissaoEnergia } from "./comissoesEnergia";
+import { atualizarUsina, catalogoInicial, usinasDoCatalogo, validarCatalogo } from "./configuracaoUsinas";
+
+describe("catálogo editável de usinas", () => {
+  it("preserva as sete usinas, todos os descontos, limites e condições do catálogo atual", () => {
+    const c = catalogoInicial();
+    expect(c.usinas).toHaveLength(7);
+    expect(() => validarCatalogo(c)).not.toThrow();
+    const usinas = usinasDoCatalogo(c);
+    for (const d of DISTRIBUIDORAS) for (const consumoKwh of [0, 100, 149, 150, 199, 200, 259, 260, 350, 800, 999, 1000, 1999, 2000, 3000, 3001, 4999, 5000, 5001, 9999, 10000, 50000]) for (const possuiPlaca of [false, true]) {
+      const perfil = { distribuidora: d.id, consumoKwh, possuiPlaca };
+      expect(recomendarUsinas(perfil, usinas)).toEqual(recomendarUsinas(perfil));
+    }
+  });
+  it("preserva as comissões, ciclos e bônus de 5% atuais", () => {
+    const c = catalogoInicial();
+    for (const u of c.usinas) for (const kwh of [141, 3000, 3001, 10000, 10001, 20001, 50001]) {
+      expect(calcularComissaoEnergia(u.nome, kwh, 1, 0, true, c.usinas)).toEqual(calcularComissaoEnergia(u.nome, kwh, 1, 0, true));
+    }
+    expect(calcularComissaoEnergia("Usina 120", 141, 0.84285, 20, true, c.usinas).bonusRede).toBe(4.75);
+  });
+  it("adiciona nova usina e aplica desconto e comissão configurados sem alterar o catálogo anterior", () => {
+    const original = catalogoInicial(); const base = original.usinas[0];
+    if (!base) throw new Error("Catálogo inicial vazio");
+    const nova = { ...structuredClone(base), id: "122", nome: "Usina 122", comissao: { ...base.comissao, pct: 33 }, atendimentos: [{ distribuidora: "cemig" as const, disponibilidade: "Alta" as const, faixas: [{ de: 0, ate: null, pct: 45, maximo: 45, detalhe: "Oferta de teste" }] }] };
+    const c = atualizarUsina(original, nova);
+    expect(original.usinas).toHaveLength(7); expect(c.usinas).toHaveLength(8);
+    expect(recomendarUsinas({ distribuidora: "cemig", consumoKwh: 1000, possuiPlaca: false }, usinasDoCatalogo(c)).compativeis[0]?.desconto).toBe(45);
+    expect(calcularComissaoEnergia("Usina 122", 1000, 1, 20, true, c.usinas)).toMatchObject({ comissaoVendedor: 264, pctVendedor: 33, bonusRede: 40 });
+  });
+  it("pausar uma usina remove só as novas recomendações, mantendo a comissão disponível para seu histórico", () => {
+    const c = catalogoInicial(); const u = c.usinas.find(u => u.id === "121"); if (!u) throw new Error("Usina ausente");
+    const atualizado = atualizarUsina(c, { ...u, ativa: false });
+    expect(recomendarUsinas({ distribuidora: "equatorial-go", consumoKwh: 1000, possuiPlaca: false }, usinasDoCatalogo(atualizado)).compativeis.some(u => u.nome === "Usina 121")).toBe(false);
+    expect(calcularComissaoEnergia("Usina 121", 1000, 1, 0, false, atualizado.usinas).pctVendedor).toBe(15);
+  });
+  it("rejeita nomes duplicados", () => {
+    const c = catalogoInicial(); const u = c.usinas[0]; if (!u) throw new Error("Usina ausente");
+    expect(() => atualizarUsina(c, { ...u, id: "duplicada" })).toThrow(/Já existe/);
+  });
+  it("rejeita descontos inválidos e faixas de consumo com lacunas", () => {
+    const c = catalogoInicial(); const f = c.usinas[0]?.atendimentos[0]?.faixas[0]; if (!f) throw new Error("Faixa ausente");
+    f.pct = 120; expect(() => validarCatalogo(c)).toThrow(/Desconto/);
+    f.pct = 20; f.de = 100; expect(() => validarCatalogo(c)).toThrow(/contínuas/);
+  });
+  it("rejeita faixas de comissão fora de ordem", () => {
+    const c = catalogoInicial(); const u = c.usinas.find(u => u.id === "121"); if (!u) throw new Error("Usina ausente");
+    u.comissao.faixas = [{ ate: 5000, pct: 15 }, { ate: 1000, pct: 20 }, { ate: null, pct: 25 }];
+    expect(() => validarCatalogo(c)).toThrow(/crescentes/);
+  });
+});
