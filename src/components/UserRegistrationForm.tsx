@@ -371,7 +371,7 @@ export default function UserRegistrationForm({ onBackToHome, onGoToLogin, modoEn
                   <Handshake className="w-5 h-5 text-emerald-400 shrink-0" />
                   <div>
                     <span className="text-[10px] text-slate-400 font-bold uppercase block">Vínculo de Atendimento</span>
-                    <span className="font-extrabold text-white">Vinculado ao Gestor Master: {masterNome}</span>
+                    <span className="font-extrabold text-white">Indicado pelo parceiro direto: {masterNome}</span>
                   </div>
                 </div>
               )}
@@ -444,8 +444,8 @@ export default function UserRegistrationForm({ onBackToHome, onGoToLogin, modoEn
                 <div className="bg-emerald-950/40 border border-emerald-800/50 p-3.5 rounded-2xl text-xs text-emerald-200 flex items-start gap-3">
                   <Handshake className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                   <div>
-                    <strong className="text-emerald-300 block">Convite do Gestor Master</strong>
-                    <span>Você está se cadastrando sob a rede do parceiro Master <strong className="text-white">{masterNome}</strong>. Seus relatórios e simulações serão acompanhados com suporte direto.</span>
+                    <strong className="text-emerald-300 block">Convite de Parceiro Direto</strong>
+                    <span>Você está se cadastrando através da indicação do parceiro direto <strong className="text-white">{masterNome}</strong>. Seu credenciamento contará com suporte e acompanhamento na plataforma.</span>
                   </div>
                 </div>
               )}
