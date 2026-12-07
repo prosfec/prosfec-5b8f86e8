@@ -4,7 +4,7 @@
  * Vendedor: % da usina sobre a base. Indicador (1ª geração): 5% fixo sobre a base.
  */
 import type { ConfigUsina } from "./configuracaoUsinas";
-export type CicloPagamentoEnergia = "mensal_20" | "mensal_25" | "semanal";
+export type CicloPagamentoEnergia = "mensal_20" | "mensal_25" | "semanal" | "quinzenal";
 
 export const BONUS_REDE_PCT = 5;
 export const USINAS_COMISSIONADAS = ["Usina 25", "Usina 26", "Usina 28", "Usina 102", "Usina 114", "Usina 120", "Usina 121"] as const;
@@ -49,6 +49,7 @@ export const ROTULO_CICLO: Record<CicloPagamentoEnergia, string> = {
   mensal_20: "Mensal — pagamento até dia 20 (2 parcelas)",
   mensal_25: "Mensal — fechamento dia 10, pagamento dia 25",
   semanal: "Semanal — pagamento na sexta-feira seguinte",
+  quinzenal: "Quinzenal — vendas de 1 a 15 e de 16 ao último dia do mês; pagamento em até 5 dias após cada quinzena",
 };
 
 export interface CalculoComissaoEnergia {

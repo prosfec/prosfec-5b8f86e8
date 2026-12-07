@@ -40,6 +40,19 @@ describe("catálogo editável de usinas", () => {
     const c = catalogoInicial(); const u = c.usinas[0]; if (!u) throw new Error("Usina ausente");
     expect(() => atualizarUsina(c, { ...u, id: "duplicada" })).toThrow(/Já existe/);
   });
+  it("permite cadastrar e editar o ciclo quinzenal, mantendo os ciclos anteriores", () => {
+    const original = catalogoInicial();
+    const base = original.usinas[0];
+    if (!base) throw new Error("Usina ausente");
+    const nova = { ...structuredClone(base), id: "122", nome: "Usina 122", comissao: { ...base.comissao, ciclo: "quinzenal" as const } };
+    const cadastrado = atualizarUsina(original, nova);
+    const relido = JSON.parse(JSON.stringify(cadastrado));
+    expect(() => validarCatalogo(relido)).not.toThrow();
+    expect(calcularComissaoEnergia("Usina 122", 141, 0.84285, 20, true, relido.usinas).ciclo).toBe("quinzenal");
+    const editado = atualizarUsina(cadastrado, { ...base, comissao: { ...base.comissao, ciclo: "quinzenal" } });
+    expect(calcularComissaoEnergia(base.nome, 141, 0.84285, 20, true, editado.usinas).ciclo).toBe("quinzenal");
+    expect(original.usinas[0]?.comissao.ciclo).toBe("semanal");
+  });
   it("rejeita descontos inválidos e faixas de consumo com lacunas", () => {
     const c = catalogoInicial(); const f = c.usinas[0]?.atendimentos[0]?.faixas[0]; if (!f) throw new Error("Faixa ausente");
     f.pct = 120; expect(() => validarCatalogo(c)).toThrow(/Desconto/);

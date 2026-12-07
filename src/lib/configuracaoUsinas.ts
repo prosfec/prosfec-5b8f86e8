@@ -74,7 +74,7 @@ export function validarCatalogo(c: CatalogoUsinas): void {
     numero(u.consumoMinimo, "Consumo mínimo"); numero(u.faturaMinima, "Fatura mínima"); numero(u.excedenteMinimo, "Excedente mínimo");
     texto(u.fatura, "Tipo de fatura", 200); texto(u.mensalidade, "Mensalidade", 200); texto(u.serasa, "Análise de crédito", 300); texto(u.regras, "Regras operacionais");
     if (!["com", "sem"].includes(u.tarifa)) erro("Selecione a regra tarifária.");
-    if (!["fixa", "escalonada"].includes(u.comissao.tipo) || !["mensal_20", "mensal_25", "semanal"].includes(u.comissao.ciclo)) erro("Comissão ou ciclo inválido.");
+    if (!["fixa", "escalonada"].includes(u.comissao.tipo) || !["mensal_20", "mensal_25", "semanal", "quinzenal"].includes(u.comissao.ciclo)) erro("Comissão ou ciclo inválido.");
     numero(u.comissao.pct, "Comissão (%)", 100);
     if (u.comissao.tipo === "escalonada") {
       if (!u.comissao.faixas.length || u.comissao.faixas.length > 50) erro("Cadastre as faixas da comissão.");
