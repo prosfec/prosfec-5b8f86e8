@@ -39,7 +39,8 @@ export function calcularEconomia(kwhMin: number, kwhMax: number, uf?: string | n
   const tarifa = grupoA ? t.industrial : t.comercial;
 
   const conc = resumoConcessionariaUF(u);
-  const descontoGD: Faixa = conc ? { min: conc.desconto, max: conc.desconto } : { min: 15, max: 25 };
+  // Faixa institucional de mercado, sem vínculo com tabelas de fornecedores.
+  const descontoGD: Faixa = { min: 15, max: 25 };
   const regiao = conc?.unica ? `${conc.nome} · ${u}` : TARIFAS_UF[u] ? t.rotulo : u ? `${u} · média Brasil` : TARIFA_PADRAO.rotulo;
 
   const r = arredondarReais;
@@ -56,7 +57,7 @@ export function calcularEconomia(kwhMin: number, kwhMax: number, uf?: string | n
     tarifa,
     grupoA,
     descontoGD,
-    descontoOficial: !!conc,
+    descontoOficial: false,
     fatura: { min: r(fMin), max: r(fMax) },
     gdMensal: { min: r(gdMin), max: r(gdMax) },
     gdAnual: { min: r(gdMin * 12), max: r(gdMax * 12) },

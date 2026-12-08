@@ -9672,11 +9672,11 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                                       {conc ? (
                                         <>
                                           <p className="text-xs font-extrabold text-slate-800">{conc.unica ? conc.nome : conc.lista.map((c) => c.nome).join(" · ")}</p>
-                                          <p className="text-xs text-emerald-700 font-bold">{conc.desconto}% de economia na fatura com a Sunne, sem investimento</p>
-                                          <p className="text-[10px] text-slate-500">Ao enviar para Energia Solar, o "Gerar Proposta" abre direto no formulário desta concessionária.</p>
+                                          <p className="text-xs text-emerald-700 font-bold">Região atendida para redução de custos na fatura, sem obras e sem investimento</p>
+                                          <p className="text-[10px] text-slate-500">Envie para o funil de Energia Solar para solicitar estudo tarifário e simulação à Mesa de Operações.</p>
                                         </>
                                       ) : (
-                                        <p className="text-xs text-slate-600">Sem atendimento Sunne nesta UF. Avalie AlugSol ou geração local.</p>
+                                        <p className="text-xs text-slate-600">Região sob análise técnica. Solicite cotação à Mesa com a fatura do cliente.</p>
                                       )}
                                     </div>
                                   );
@@ -9950,8 +9950,8 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                                     {(() => {
                                       const conc = resumoConcessionariaUF(place.estado || huntState);
                                       return conc ? (
-                                        <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded border bg-lime-50 text-lime-800 border-lime-300 truncate" title="Economia Sunne na concessionária da região">
-                                          🔌 {conc.unica ? conc.nome : (place.estado || huntState).toUpperCase()} · {conc.desconto}% economia
+                                        <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded border bg-lime-50 text-lime-800 border-lime-300 truncate" title="Concessionária da região">
+                                          🔌 {conc.unica ? conc.nome : (place.estado || huntState).toUpperCase()}
                                         </span>
                                       ) : null;
                                     })()}

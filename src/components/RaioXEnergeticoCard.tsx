@@ -70,13 +70,13 @@ export default function RaioXEnergeticoCard({ place, inicialAberto = false, uf }
               <p className="text-[9.5px] text-slate-500">Tarifa base {e.regiao} · R$ {e.tarifa.toFixed(2).replace(".", ",")}/kWh{e.grupoA ? " (alta tensão)" : ""}</p>
             </div>
             <div>
-              <p className="text-[10.5px] font-extrabold text-slate-800">🌱 Geração de Energia (Assinatura / GD)</p>
-              <p className="text-[10.5px] text-slate-700">• Desconto de {pct(e.descontoGD)}{e.descontoOficial ? "" : " (média de mercado)"}, sem obras e sem placas</p>
+              <p className="text-[10.5px] font-extrabold text-slate-800">🌱 Energia por Assinatura (Geração Compartilhada / GD)</p>
+              <p className="text-[10.5px] text-slate-700">• Economia estimada de {pct(e.descontoGD)} na tarifa, sem obras, sem placas e sem custo de adesão</p>
               <p className="text-[10.5px] text-slate-700">• Economia mensal: <b>~{faixaR(e.gdMensal)}</b></p>
               <p className="text-[10.5px] text-slate-700">• Economia anual: <b>~{faixaR(e.gdAnual)}</b></p>
             </div>
             <div>
-              <p className="text-[10.5px] font-extrabold text-slate-800">☀️ AlugSol (Locação de Usina Solar)</p>
+              <p className="text-[10.5px] font-extrabold text-slate-800">☀️ Locação de Usina / Sistema Solar Dedicado</p>
               <p className="text-[10.5px] text-slate-700">• Durante a locação (10% a 30%): <b>~{faixaR(e.alugLocacaoMensal)} / mês</b></p>
               <p className="text-[10.5px] text-slate-700">• Após o término do contrato (até 95%): <b>até {reais(e.alugPosMensal)} / mês</b> (até {reais(e.alugPosAnual)} / ano)</p>
               <p className="text-[10.5px] text-slate-700">• Valorização do imóvel em até 15%</p>
