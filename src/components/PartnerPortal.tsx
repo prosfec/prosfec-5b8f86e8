@@ -47,7 +47,7 @@ import { resumoConcessionariaUF } from "../lib/concessionariaRegiao";
 import { FichaLeadErrorBoundary } from "./FichaLeadErrorBoundary";
 import FichaLeadEnergiaModal, { fichaDocumentosEnviados, fichaDocumentosTotal } from "./FichaLeadEnergiaModal";
 import ModalQualificacaoAtendimento from "./ModalQualificacaoAtendimento";
-import { abrirBuscaCnpjGoogle } from "../lib/janelaLateralGoogle";
+import { avaliarLeadFurado, ordenarLeadsValidosPrimeiro } from "../lib/filtroLeadFurado";
 import { formatarCelular, notaPrimeiroAtendimento, validarFatura, type QualificacaoValida, type DadosEmpresaManual } from "../lib/qualificacaoAtendimento";
 import { ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
 import { AnexoChamadoBotao } from "./AnexoChamadoBotao";
@@ -4082,7 +4082,7 @@ export default function PartnerPortal({
     const cleanCnpj = cnpjInput ? cnpjInput.replace(/\D/g, "") : (place.cnpj ? place.cnpj.replace(/\D/g, "") : "");
 
     // Card do Painel de Oportunidades: consulta somente pelo CNPJ informado pelo lead
-    if (place._origemCard && cleanCnpj.length === 0) {
+    if (place._origemCard && !place._auto && cleanCnpj.length === 0) {
       setCnpjInputModal({ place, inputCnpj: cnpjInput || "", error: "Digite os 14 dígitos do CNPJ informado pelo lead." });
       return;
     }
@@ -9586,9 +9586,10 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 items-start">
-                        {huntResults.filter((place) => !energiaLeads.some(
+                        {ordenarLeadsValidosPrimeiro(huntResults.filter((place) => !energiaLeads.some(
                           (l: any) => energiaLeadKey({ nome: l.nomeEmpresa, telefone: l.telefone }) === energiaLeadKey(place)
-                        )).map((place) => {
+                        ))).map((place) => {
+                          const alertaFurado = avaliarLeadFurado(place);
                           const placeId = place.id;
                           const hasPhone = !!place.telefone;
                           const cnpjData: any = prospectNotes[prospectNoteKey(place)]?.cnpjDetails || null;
@@ -9653,6 +9654,11 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                                   )}
                                 </div>
 
+                                {alertaFurado && (
+                                  <p className="bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 text-[10px] font-bold text-rose-700 flex items-start gap-1">
+                                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />Atenção: {alertaFurado}
+                                  </p>
+                                )}
                                 {place.resumo && (
                                   <p className="bg-slate-50/80 border-l-2 border-emerald-500 rounded-r-lg px-2.5 py-1.5 text-xs text-slate-600 italic">
                                     {place.resumo}
@@ -9757,12 +9763,14 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                                         </p>
                                         <button
                                           type="button"
-                                          onClick={() => abrirBuscaCnpjGoogle(place.nome || place.nomeEmpresa, place.cidade || huntCity, place.estado || huntState)}
-                                          className="w-full px-2.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg transition-all font-extrabold text-[10px] flex items-center justify-center gap-1.5 cursor-pointer"
-                                          title="Abre a pesquisa do Google em uma janela ao lado. Copie o CNPJ e cole abaixo."
+                                          onClick={() => handleFetchCnpj({ ...place, _origemCard: true, _inline: true, _auto: true })}
+                                          disabled={carregando || cnpjEsperaSeg > 0}
+                                          className="w-full px-2.5 py-2 bg-[#0A3D2E] hover:bg-[#00A86B] text-white rounded-lg transition-all font-extrabold text-[10px] flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                          title="Localiza automaticamente o CNPJ, a razão social e os sócios na Receita Federal."
                                         >
-                                          <Search className="w-3 h-3" />Pesquisar CNPJ no Google
+                                          {carregando ? (<><RefreshCw className="w-3 h-3 animate-spin" />Localizando na Receita Federal...</>) : cnpjEsperaSeg > 0 ? (<>⏳ Aguarde {cnpjEsperaTxt}</>) : (<><Search className="w-3 h-3" />Localizar CNPJ &amp; Sócios</>)}
                                         </button>
+                                        <p className="text-[9px] text-slate-400 font-semibold text-center">ou digite o CNPJ informado pelo lead</p>
                                         <input
                                           type="text"
                                           inputMode="numeric"
