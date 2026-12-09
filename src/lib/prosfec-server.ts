@@ -849,6 +849,50 @@ export function createExpressApp() {
     }
   });
 
+  // Raio-X Energético de Precisão (IA) — sob demanda, com cache por parceiro.
+  app.post("/api/energia/raio-x-ia", async (req, res) => {
+    try {
+      const caller = await authenticateApiCaller(req);
+      const b = req.body || {};
+      const nome = String(b.nome || "").trim().slice(0, 160);
+      const chave = String(b.chave || "").replace(/[^a-z0-9_-]/gi, "").slice(0, 120);
+      if (!nome || !chave) return res.status(400).json({ success: false, error: "Dados do estabelecimento incompletos." });
+      const caminho = `parceiros/${caller.partnerId}/raiox_ia/${chave}`;
+      if (!b.refazer) {
+        const salvo: any = await getDocRest(caminho).catch(() => null);
+        if (salvo?.resultado) return res.json({ success: true, cached: true, resultado: salvo.resultado });
+      }
+      const s = (v: unknown, n = 200) => (typeof v === "string" ? v.slice(0, n) : undefined);
+      const { gerarRaioXIa } = await import("./raioXIa.server");
+      const resultado = await gerarRaioXIa({
+        nome,
+        ...(s(b.categoria) ? { categoria: s(b.categoria)! } : {}),
+        ...(Array.isArray(b.tipos) ? { tipos: b.tipos.filter((t: unknown) => typeof t === "string").slice(0, 10) } : {}),
+        ...(s(b.endereco, 300) ? { endereco: s(b.endereco, 300)! } : {}),
+        ...(s(b.cidade) ? { cidade: s(b.cidade)! } : {}),
+        ...(s(b.estado, 4) ? { estado: s(b.estado, 4)! } : {}),
+        ...(s(b.horario, 300) ? { horario: s(b.horario, 300)! } : {}),
+        ...(s(b.website) ? { website: s(b.website)! } : {}),
+        ...(s(b.priceLevel, 40) ? { priceLevel: s(b.priceLevel, 40)! } : {}),
+        ...(typeof b.avaliacoes === "number" ? { avaliacoes: b.avaliacoes } : {}),
+        ...(typeof b.nota === "number" ? { nota: b.nota } : {}),
+        ...(b.aberto24h === true ? { aberto24h: true } : {}),
+      });
+      if (!resultado) return res.status(502).json({ success: false, error: "A IA não conseguiu gerar um diagnóstico confiável. Tente novamente." });
+      await patchDocRest(caminho, { resultado, nome, criadoEm: new Date().toISOString() }).catch((err: any) =>
+        console.warn("[Raio-X IA] Não foi possível salvar o cache:", err?.message));
+      return res.json({ success: true, cached: false, resultado });
+    } catch (err: any) {
+      const status = Number(err?.statusCode) || 0;
+      if (status === 401 || status === 403) return res.status(status).json({ success: false, error: err.message });
+      const nomeErro = String(err?.name || "");
+      console.error("[Raio-X IA] Falha:", nomeErro, err?.message);
+      if (nomeErro === "PaymentRequiredError") return res.status(402).json({ success: false, error: "Créditos de IA esgotados no momento. Avise a administração." });
+      if (nomeErro === "RateLimitError") return res.status(429).json({ success: false, error: "Muitas análises ao mesmo tempo. Aguarde alguns segundos." });
+      return res.status(500).json({ success: false, error: "Não foi possível gerar o Raio-X agora. Tente novamente." });
+    }
+  });
+
   // --- CREDIT QUERY API INTEGRATION (REDEBE API) ---
   const REDEBE_API_URL = "https://consultas.redebe.com.br/api/v1/credito/diagnostico-inteligente";
 

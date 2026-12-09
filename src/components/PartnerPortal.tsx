@@ -7,7 +7,7 @@ import { CardPropostasChatEnergia, SolicitarCotacaoEnergia } from "./CardPropost
 import { CardSolicitacaoCotacaoEnergia } from "./CardSolicitacaoCotacaoEnergia";
 import { ehSolicitacaoCotacaoSolar } from "../lib/solicitacaoCotacaoSolar";
 import { pendenciasSolicitacaoSolar } from "../lib/validacaoFichaSolar";
-import RaioXEnergeticoCard from "./RaioXEnergeticoCard";
+import RaioXIaCard from "./RaioXIaCard";
 import { calcularRaioXEnergetico } from "../lib/raioXEnergetico";
 import { NIVEIS, classificarPorte, calibrarBusca, filtrarPorNivel, type FiltroNivel, type NivelEmpresa } from "../lib/porteEmpresa";
 import { resumirHorario } from "../lib/raioXEnergetico";
@@ -9723,7 +9723,7 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                                 </div>
 
                                 <div className="dossie-card">
-                                  <RaioXEnergeticoCard place={place} inicialAberto uf={place.estado || huntState} />
+                                  <RaioXIaCard place={place} uf={place.estado || huntState} />
                                 </div>
 
                                 <div className="dossie-card">
