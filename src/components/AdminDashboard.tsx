@@ -5288,9 +5288,21 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                   </span>
                                 )}
                               </div>
-                              <span className={`shrink-0 border font-extrabold px-2 py-0.5 rounded-full text-[9px] uppercase ${energiaStatusBadge(status)}`}>
-                                {ENERGIA_STATUS_OPTIONS.find(o => o.value === status)?.label || status}
-                              </span>
+                              <div className="flex shrink-0 items-center gap-1">
+                                <span className={`border font-extrabold px-2 py-0.5 rounded-full text-[9px] uppercase ${energiaStatusBadge(status)}`}>
+                                  {ENERGIA_STATUS_OPTIONS.find(o => o.value === status)?.label || status}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteEnergiaLead(lead.id, lead.nomeEmpresa)}
+                                  disabled={energiaSavingId === lead.id}
+                                  title="Excluir lead da base de Energia Solar"
+                                  aria-label="Excluir lead da base de Energia Solar"
+                                  className="cursor-pointer rounded-md p-1.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
                             </div>
 
                             {/* Dados cadastrais */}
@@ -5486,17 +5498,6 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                   Editar valores
                                 </Button>
                               )}
-                              <div className="mt-1 border-t border-simulation-border pt-3">
-                                <Button
-                                  variant="outline"
-                                  onClick={() => handleDeleteEnergiaLead(lead.id, lead.nomeEmpresa)}
-                                  disabled={energiaSavingId === lead.id}
-                                  title="Excluir lead da base de Energia Solar"
-                                  className="h-auto min-h-10 w-full whitespace-normal border-simulation-danger/25 bg-simulation-danger/5 text-xs text-simulation-danger hover:bg-simulation-danger/10 hover:text-simulation-danger"
-                                >
-                                  <Trash2 /> Excluir Lead
-                                </Button>
-                              </div>
                             </div>
 
 
