@@ -25,8 +25,10 @@ export type PortalEnergiaInput = z.infer<typeof portalEnergiaSchema>;
 
 export function assessorEnergiaDisponivel(partner: Record<string, unknown> | null): boolean {
   if (!partner || typeof partner["nome"] !== "string") return false;
-  const estados = [partner["status"], partner["statusManual"]];
-  return !estados.some(v => ["bloqueado", "inativo", "cancelado", "excluido"].includes(String(v).toLowerCase()));
+  const estados = [partner["status"], partner["statusManual"]].map(v => String(v).toLowerCase());
+  // "inativo" gravado pela antiga regra de 3 dias sem uso não bloqueia mais.
+  const pausaAutomatica = partner["inativoPorInatividade"] === true;
+  return !estados.some(v => (v === "inativo" ? !pausaAutomatica : ["bloqueado", "cancelado", "excluido"].includes(v)));
 }
 
 export function montarLeadPortalEnergia(input: PortalEnergiaInput, partner: Record<string, unknown> | null, agora: string) {

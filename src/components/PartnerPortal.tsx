@@ -53,7 +53,7 @@ import { ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage
 import { AnexoChamadoBotao } from "./AnexoChamadoBotao";
 import { LeadEnergiaCardCompacto, LeadEnergiaDetalheModal } from "./LeadEnergiaKanban";
 import DossieOportunidadeEnergia, { montarIntelOportunidade } from "./DossieOportunidadeEnergia";
-import { PresencaAssessorIndicador } from "./PresencaAssessor";
+import { contaInativa } from "../lib/inatividade";
 import { ContratoParceriaComercialEnergia, isRepresentanteComercial } from "./ContratoParceriaComercialEnergia";
 import { VERSAO_CONTRATO_PARCERIA_COMERCIAL } from "@/lib/contratoParceriaComercial";
 import LeadRegisterForm from "./LeadRegisterForm";
@@ -254,7 +254,6 @@ export const getInactivityDetails = (partner: {
   if (!lastActiveStr) {
     return {
       isConsultant,
-      isInactiveByTime: false,
       diffDays: 0,
       diffHours: 0,
       formattedLastAccess: "Sem registro",
@@ -279,8 +278,6 @@ export const getInactivityDetails = (partner: {
     timeSinceLabel = `Há ${diffDays} dias`;
   }
 
-  const isInactiveByTime = isConsultant && (diffDays >= 3 || diffHours >= 72);
-
   const dateObj = new Date(lastActiveStr);
   const formattedLastAccess = !isNaN(dateObj.getTime())
     ? `${dateObj.toLocaleDateString("pt-BR")} às ${dateObj.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
@@ -288,7 +285,6 @@ export const getInactivityDetails = (partner: {
 
   return {
     isConsultant,
-    isInactiveByTime,
     diffDays,
     diffHours,
     formattedLastAccess,
@@ -1535,40 +1531,7 @@ export default function PartnerPortal({
         // Representantes de energia ficam em "Minha Rede", nunca na equipe financeira
         .filter(p => !isRepresentanteComercial(p.plano) && !isAssessorEnergia(p.plano));
 
-      // Check inactivity for each consultant (3-day rule)
-      const nowTime = new Date().getTime();
-      const updatedTeamList = await Promise.all(
-        rawTeamList.map(async (member) => {
-          const lastActiveStr = member.dataUltimoAcesso || member.dataCriacao;
-          if (lastActiveStr) {
-            const lastActiveTime = new Date(lastActiveStr).getTime();
-            const diffMs = nowTime - lastActiveTime;
-            const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-            const isInactiveByTime = diffDays >= 3;
-
-            // If partner has been inactive for >= 3 days and is not yet marked inativo
-            if (isInactiveByTime && member.status !== "inativo") {
-              try {
-                await updateDoc(doc(db, "parceiros", member.id), {
-                  status: "inativo",
-                  inativoPorInatividade: true,
-                  motivoInativacao: `Inatividade de ${diffDays} dias sem uso do sistema`
-                });
-                return {
-                  ...member,
-                  status: "inativo",
-                  inativoPorInatividade: true,
-                  motivoInativacao: `Inatividade de ${diffDays} dias sem uso do sistema`
-                };
-              } catch (e) {
-                console.error("Error auto-updating inactive status for consultant:", member.id, e);
-              }
-            }
-          }
-          return member;
-        })
-      );
-
+      const updatedTeamList = rawTeamList;
       setTeamMembers(updatedTeamList);
 
       // 2. Fetch team leads
@@ -1626,7 +1589,7 @@ export default function PartnerPortal({
         dataReativacao: nowIso
       } : m));
 
-      setTeamSuccess("Acesso do consultor reativado com sucesso! A contagem de 3 dias de inatividade foi zerada.");
+      setTeamSuccess("Acesso do consultor reativado com sucesso!");
       setTimeout(() => setTeamSuccess(null), 4000);
     } catch (err: any) {
       console.error("Error reactivating team member:", err);
@@ -1656,6 +1619,7 @@ export default function PartnerPortal({
         updatePayload.dataUltimoAcesso = nowIso;
         updatePayload.dataReativacao = nowIso;
       } else {
+        updatePayload.inativoPorInatividade = false;
         updatePayload.motivoInativacao = "Inativado manualmente pelo Master";
       }
 
@@ -4606,38 +4570,13 @@ export default function PartnerPortal({
       }
 
 
-      // Check consultant 3-day inactivity rule and general status
-      const isSubordinate = !!matchedPartner.parentPartnerId || matchedPartner.isTeamMember === true || (matchedPartner.plano && (matchedPartner.plano.toUpperCase().includes("CONSULTOR") || matchedPartner.plano.toUpperCase().includes("EQUIPE")));
-      
-      const lastActiveStr = matchedPartner.dataUltimoAcesso || matchedPartner.dataCriacao;
-      let isInactiveDueToInactivity = false;
-      let diffDaysInactive = 0;
-
-      if (isSubordinate && lastActiveStr) {
-        const lastActiveTime = new Date(lastActiveStr).getTime();
-        const now = new Date().getTime();
-        const diffMs = Math.max(0, now - lastActiveTime);
-        diffDaysInactive = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-        if (diffDaysInactive >= 3) {
-          isInactiveDueToInactivity = true;
-        }
-      }
-
-      if (matchedPartner.status === "inativo" || isInactiveDueToInactivity) {
+      // Só bloqueios manuais (ADM ou Master) impedem o login; ficar dias sem usar o sistema não bloqueia.
+      if (contaInativa(matchedPartner)) {
+        const isSubordinate = (!!matchedPartner.parentPartnerId || matchedPartner.isTeamMember === true || (matchedPartner.plano && (matchedPartner.plano.toUpperCase().includes("CONSULTOR") || matchedPartner.plano.toUpperCase().includes("EQUIPE"))))
+          && !isRepresentanteComercial(matchedPartner.plano) && !isAssessorEnergia(matchedPartner.plano);
         if (isSubordinate) {
-          if (matchedPartner.status !== "inativo") {
-            try {
-              await updateDoc(doc(db, "parceiros", matchedPartner.id), {
-                status: "inativo",
-                inativoPorInatividade: true,
-                motivoInativacao: `Inatividade de ${diffDaysInactive} dias sem acesso ao sistema`
-              });
-            } catch (upErr) {
-              console.error("Error auto-updating inactive status on login:", upErr);
-            }
-          }
           const masterNameText = matchedPartner.parentPartnerNome ? `com a sua Franquia Master (${matchedPartner.parentPartnerNome})` : "com o seu Franqueado Master";
-          setErrorMsg(`Sua conta de consultor está INATIVA por ter ultrapassado 3 dias sem acesso ao sistema. Entre em contato ${masterNameText} para reativar seu acesso.`);
+          setErrorMsg(`Sua conta de consultor está inativa. Entre em contato ${masterNameText} para reativar seu acesso.`);
         } else {
           setErrorMsg("Sua conta de parceiro está inativa. Entre em contato com o suporte da PROSFEC.");
         }
@@ -6330,9 +6269,6 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
               {/* Scrollable Content */}
               <div className="flex-1 overflow-y-auto p-4 md:p-8">
                 <div className="max-w-6xl mx-auto space-y-6">
-                {isAssessorCapacitacao && currentPartner?.id && (
-                  <div className="flex justify-end"><PresencaAssessorIndicador partnerId={currentPartner.id} /></div>
-                )}
                 {isAssessorCapacitacao && currentPartner && (() => {
                   const et = etapaAssessorEnergia(currentPartner);
                   const msg = (currentPartner as any).avaliacaoEnergiaMensagem;
@@ -10433,8 +10369,7 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                     });
 
                     const activeCount = teamMembers.filter(m => {
-                      const inact = getInactivityDetails(m);
-                      return m.status !== "inativo" && !inact.isInactiveByTime;
+                      return !contaInativa(m);
                     }).length;
                     const inactiveCount = teamMembers.length - activeCount;
 
@@ -10568,7 +10503,7 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                                     );
 
                                     const inactivity = getInactivityDetails(member);
-                                    const isInactive = member.status === "inativo" || inactivity.isInactiveByTime;
+                                    const isInactive = contaInativa(member);
 
                                     return (
                                       <div
@@ -10609,7 +10544,7 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                                                   : "bg-emerald-100 text-emerald-800 border border-emerald-200/70"
                                               }`}>
                                                 <span className={`w-1.5 h-1.5 rounded-full ${isInactive ? "bg-rose-500" : "bg-emerald-500 animate-pulse"}`}></span>
-                                                {isInactive ? "Inativo (3+ dias)" : "Ativo"}
+                                                {isInactive ? "Inativo" : "Ativo"}
                                               </span>
                                             </div>
                                           </div>
@@ -10669,14 +10604,14 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                                               <div className="flex items-center justify-between">
                                                 <span className="text-[10px] font-black text-rose-800 flex items-center gap-1">
                                                   <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                                                  Acesso Inativado (Inatividade)
+                                                  Acesso Inativado
                                                 </span>
                                                 <span className="text-[8.5px] font-mono font-bold text-rose-700 bg-rose-100/90 px-1.5 py-0.5 rounded">
-                                                  {inactivity.diffDays >= 3 ? `${inactivity.diffDays}d ausente` : "Inativo"}
+                                                  Inativo
                                                 </span>
                                               </div>
                                               <p className="text-[9.5px] text-rose-700 leading-tight">
-                                                {member.motivoInativacao || "Consultor ultrapassou 3 dias sem uso e seu acesso foi pausado."}
+                                                {member.motivoInativacao || "O acesso deste consultor está pausado."}
                                               </p>
                                               <button
                                                 type="button"
@@ -10685,7 +10620,7 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                                                 className="w-full py-1.5 px-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-extrabold text-[10px] rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer mt-1"
                                               >
                                                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-200" />
-                                                {reactivatingMemberId === member.id ? "Reativando..." : "Reativar Consultor (Zerar 3 Dias)"}
+                                                {reactivatingMemberId === member.id ? "Reativando..." : "Reativar Consultor"}
                                               </button>
                                             </div>
                                           )}

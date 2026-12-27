@@ -1,26 +1,4 @@
-import { diaPresenca, segundosValidos } from "./presenca";
-
 export type StatusFunil = "novo" | "atendimento" | "concluido" | "arquivado";
-
-export function inicioSemanaChave(agora: Date = new Date()): string {
-  const wd = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", weekday: "short" }).format(agora);
-  const dow = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(wd) + 1;
-  return diaPresenca(new Date(agora.getTime() - (dow - 1) * 86400000));
-}
-
-export function horasPresenca(partner: any, agora: Date = new Date()) {
-  const hoje = diaPresenca(agora);
-  const semana = inicioSemanaChave(agora);
-  const mes = hoje.slice(0, 7);
-  let segHoje = 0, segSemana = 0, segMes = 0;
-  for (const [dia, reg] of Object.entries(partner?.presencaDias || {})) {
-    const s = segundosValidos(reg);
-    if (dia === hoje) segHoje += s;
-    if (dia >= semana && dia <= hoje) segSemana += s;
-    if (dia.startsWith(mes)) segMes += s;
-  }
-  return { segHoje, segSemana, segMes };
-}
 
 export function statusFunil(lead: any): StatusFunil {
   const s = String(lead?.status || "novo");
@@ -51,9 +29,9 @@ export function resumoLeads(leads: any[]) {
   };
 }
 
-export type CriterioRanking = "vendas" | "horas" | "painel";
+export type CriterioRanking = "vendas" | "painel";
 
-export function rankingEquipe(partners: any[], leads: any[], criterio: CriterioRanking = "vendas", agora: Date = new Date()) {
+export function rankingEquipe(partners: any[], leads: any[], criterio: CriterioRanking = "vendas") {
   const porParceiro = new Map<string, any[]>();
   for (const l of leads || []) {
     if (!l?.parceiroId) continue;
@@ -61,9 +39,9 @@ export function rankingEquipe(partners: any[], leads: any[], criterio: CriterioR
   }
   const linhas = (partners || [])
     .filter(p => String(p.plano || "").toUpperCase().includes("ASSESSOR DE ENERGIA") || porParceiro.has(p.id))
-    .map(p => ({ partner: p, ...resumoLeads(porParceiro.get(p.id) || []), ...horasPresenca(p, agora) }));
+    .map(p => ({ partner: p, ...resumoLeads(porParceiro.get(p.id) || []) }));
   const chave = (r: (typeof linhas)[number]) =>
-    criterio === "horas" ? [r.segMes, r.funil.concluido] : criterio === "painel" ? [r.painel, r.funil.concluido] : [r.funil.concluido, r.kwhConcluido];
+    criterio === "painel" ? [r.painel, r.funil.concluido] : [r.funil.concluido, r.kwhConcluido];
   return linhas.sort((a, b) => {
     const [a1, a2] = chave(a), [b1, b2] = chave(b);
     return b1 - a1 || b2 - a2 || String(a.partner.nome || "").localeCompare(String(b.partner.nome || ""));

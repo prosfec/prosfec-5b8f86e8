@@ -13,8 +13,7 @@ import { AnexoChamadoBotao } from "./AnexoChamadoBotao";
 import { LinkAssinaturaChat } from "./LinkAssinaturaChat";
 import { normalizarLinkAssinatura } from "../lib/linkAssinatura";
 import { FichaCnpjBotao } from "./FichaCnpjBotao";
-import { AdminPresencaAssessor, PresencaStatusBadge } from "./PresencaAssessor";
-import { RelatorioHorasAssessores } from "./RelatorioHorasAssessores";
+import { contaInativa } from "../lib/inatividade";
 import React, { useState, useEffect, useRef } from "react";
 import { 
   collection, 
@@ -499,7 +498,6 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
   const catalogoUsinas = useCatalogoUsinas(isAuthenticated && (activeTab === "leads_energia" || activeTab === "usinas"));
   const nomesUsinas = catalogoUsinas.data?.usinas.filter(u => u.ativa).map(u => u.nome) || [];
 
-  const [showRelatorioHoras, setShowRelatorioHoras] = useState(false);
   // ⚡ Leads Energia Solar (coleção leads_energia — esteira isolada do crédito)
   const [leadsEnergia, setLeadsEnergia] = useState<any[]>([]);
   const [energiaStatusFilter, setEnergiaStatusFilter] = useState<"todos" | "novo" | "atendimento" | "concluido" | "arquivado">("todos");
@@ -4060,19 +4058,6 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                     </button>
                   )}
 
-                  {activeTab === "partners" && (
-                    <button
-                      type="button"
-                      onClick={() => setShowRelatorioHoras(true)}
-                      className="py-1.5 px-3 text-xs font-bold rounded-xl border border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 transition-all flex items-center gap-1.5 cursor-pointer"
-                    >
-                      ⏱️ Controle de Horas (Assessores)
-                    </button>
-                  )}
-                  {showRelatorioHoras && (
-                    <RelatorioHorasAssessores partners={partners} onClose={() => setShowRelatorioHoras(false)} />
-                  )}
-
                    {/* Hide Team Members Switch (Partners Only) */}
                   {activeTab === "partners" && (
                     <button
@@ -5636,6 +5621,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 p-6">
                       {paginatedPartners.map((partner) => {
                         const partnerLeads = leads.filter(l => l.parceiroId === partner.id);
+                        const partnerLeadsEnergiaCount = leadsEnergia.filter((l: any) => l.parceiroId === partner.id).length;
                         
                         // team members
                         const isFranquia = partner.plano?.toUpperCase().includes("FRANQUIA") || partner.plano?.toUpperCase().includes("DIGITAL") || partner.plano?.toUpperCase().includes("MASTER") || partner.plano?.toUpperCase() === "PLATINUM";
@@ -5714,7 +5700,6 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                     <span className={`inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-md border ${ETAPA_ENERGIA_TONE[et.etapa]}`}>
                                       ⚡ {et.label}
                                     </span>
-                                    <PresencaStatusBadge partner={partner} />
                                   </div>
                                 );
                               })()}
@@ -5727,19 +5712,13 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                   const sub = getSubscriptionStatus(partner);
 
                                   if (isConsultant) {
-                                    const lastActiveStr = partner.dataUltimoAcesso || partner.dataCriacao;
-                                    let isInactiveByTime = false;
-                                    if (lastActiveStr) {
-                                      const diffDays = Math.floor((Date.now() - new Date(lastActiveStr).getTime()) / (1000 * 60 * 60 * 24));
-                                      if (diffDays >= 3) isInactiveByTime = true;
-                                    }
-                                    const isInactive = partner.status === "inativo" || isInactiveByTime;
+                                    const isInactive = contaInativa(partner);
 
                                     if (isInactive) {
                                       return (
                                         <span className="inline-flex items-center gap-1.5 bg-rose-50 text-rose-700 text-[10px] font-extrabold px-2 py-0.5 rounded-md border border-rose-100">
                                           <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
-                                          Consultor Inativo (3+ dias)
+                                          Consultor Inativo
                                         </span>
                                       );
                                     }
@@ -5807,7 +5786,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                             <div className="grid grid-cols-3 gap-2 border-t border-slate-50 pt-3 text-center">
                               <div className="bg-slate-50 p-2 rounded-xl border border-slate-100">
                                 <span className="text-[9px] text-slate-400 font-bold block uppercase tracking-wider">Leads</span>
-                                <span className="text-sm font-black text-slate-800">{partnerLeads.length}</span>
+                                <span className="text-sm font-black text-slate-800">{partnerLeads.length + partnerLeadsEnergiaCount}</span>
                               </div>
                               <div className="bg-slate-50 p-2 rounded-xl border border-slate-100">
                                 <span className="text-[9px] text-slate-400 font-bold block uppercase tracking-wider">Equipe</span>
@@ -5972,19 +5951,13 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                 const sub = getSubscriptionStatus(partner);
 
                                 if (isConsultant) {
-                                  const lastActiveStr = partner.dataUltimoAcesso || partner.dataCriacao;
-                                  let isInactiveByTime = false;
-                                  if (lastActiveStr) {
-                                    const diffDays = Math.floor((Date.now() - new Date(lastActiveStr).getTime()) / (1000 * 60 * 60 * 24));
-                                    if (diffDays >= 3) isInactiveByTime = true;
-                                  }
-                                  const isInactive = partner.status === "inativo" || isInactiveByTime;
+                                  const isInactive = contaInativa(partner);
 
                                   if (isInactive) {
                                     return (
                                       <span className="inline-flex items-center gap-1.5 bg-rose-50 text-rose-700 text-xs font-bold px-2.5 py-1 rounded-full border border-rose-100">
                                         <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
-                                        Consultor Inativo (3+ dias)
+                                        Consultor Inativo
                                       </span>
                                     );
                                   }
@@ -7886,11 +7859,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                             const isExec = member.plano?.toUpperCase().includes("EXEC");
                             
                             const lastActiveStr = member.dataUltimoAcesso || member.dataCriacao;
-                            let diffDays = 0;
-                            if (lastActiveStr) {
-                              diffDays = Math.floor((Date.now() - new Date(lastActiveStr).getTime()) / (1000 * 60 * 60 * 24));
-                            }
-                            const isInactive = member.status === "inativo" || diffDays >= 3;
+                            const isInactive = contaInativa(member);
 
                             return (
                               <div key={member.id} className={`p-2.5 flex justify-between items-center text-xs transition-all ${isInactive ? "bg-rose-50/40 hover:bg-rose-50/70" : "hover:bg-slate-50"}`}>
@@ -7902,7 +7871,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                         ? "bg-rose-100 text-rose-800 border-rose-200"
                                         : "bg-emerald-100 text-emerald-800 border-emerald-200"
                                     }`}>
-                                      {isInactive ? `Inativo (${diffDays}d sem uso)` : "Ativo"}
+                                      {isInactive ? "Inativo" : "Ativo"}
                                     </span>
                                   </div>
                                   <div className="flex items-center gap-1.5 mt-0.5">
@@ -7948,7 +7917,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                         }
                                       }}
                                       className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-[9px] font-bold transition-all cursor-pointer shrink-0"
-                                      title="Reativar acesso do consultor e zerar 3 dias"
+                                      title="Reativar acesso do consultor"
                                     >
                                       Reativar
                                     </button>
@@ -8060,10 +8029,6 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
               </div>
 
               {(selectedPartner.plano || "").toUpperCase().includes("ASSESSOR DE ENERGIA") && (
-                <AdminPresencaAssessor partner={selectedPartner} />
-              )}
-
-              {(selectedPartner.plano || "").toUpperCase().includes("ASSESSOR DE ENERGIA") && (
                 <AdminAvaliacaoAssessorEnergia
                   partner={selectedPartner}
                   leadsEnergia={leadsEnergia}
@@ -8082,7 +8047,9 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                 </h4>
                 <div className="border border-slate-150 p-4 rounded-xl bg-white shadow-xs space-y-3">
                   {(() => {
-                    if ((selectedPartner.plano || "").toUpperCase().includes("ASSESSOR DE ENERGIA")) {
+                    const planoOperacao = (selectedPartner.plano || "").toUpperCase();
+                    const perfilEnergia = planoOperacao.includes("ASSESSOR DE ENERGIA") || planoOperacao.includes("REPRESENTANTE COMERCIAL");
+                    const blocoSolar = (() => {
                       const solares = leadsEnergia
                         .filter((l: any) => l.parceiroId === selectedPartner.id)
                         .sort((a: any, b: any) => String(b.dataCriacao || b.criadoEm || "").localeCompare(String(a.dataCriacao || a.criadoEm || "")));
@@ -8090,8 +8057,10 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                       const statusLabel: Record<string, string> = { novo: "Novo", atendimento: "Em atendimento", concluido: "Concluído", arquivado: "Cancelado" };
                       const statusTone: Record<string, string> = { novo: "bg-sky-50 text-sky-700", atendimento: "bg-amber-50 text-amber-700", concluido: "bg-emerald-50 text-emerald-700", arquivado: "bg-rose-50 text-rose-700" };
                       const fmtData = (v: any) => { const d = v?.toDate ? v.toDate() : (v ? new Date(v) : null); return d && !isNaN(d.getTime()) ? d.toLocaleDateString("pt-BR") : "-"; };
+                      if (!perfilEnergia && solares.length === 0) return null;
                       return (
                         <div className="space-y-3">
+                          <p className="text-xs font-extrabold text-slate-700 flex items-center gap-1.5"><Zap className="w-3.5 h-3.5 text-amber-500" /> Leads de Energia Solar</p>
                           <div className="grid grid-cols-5 gap-2 text-center">
                             {[["Total", solares.length], ["Novos", cont("novo")], ["Atendimento", cont("atendimento")], ["Concluídos", cont("concluido")], ["Cancelados", cont("arquivado")]].map(([k, v]) => (
                               <div key={k as string} className="rounded-lg bg-slate-50 border border-slate-100 py-2">
@@ -8101,7 +8070,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                             ))}
                           </div>
                           {solares.length === 0 ? (
-                            <p className="text-xs text-slate-500 text-center py-6 font-medium">Nenhum lead de energia solar cadastrado por este assessor até o momento.</p>
+                            <p className="text-xs text-slate-500 text-center py-6 font-medium">Nenhum lead de energia solar cadastrado por este parceiro até o momento.</p>
                           ) : (
                             <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
                               {solares.map((l: any) => {
@@ -8147,7 +8116,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                           <p className="text-[10px] text-slate-400">Para concluir um contrato, use a aba Leads Energia (registra consumo e comissão).</p>
                         </div>
                       );
-                    }
+                    })();
                     const isFranquia = selectedPartner.plano?.toUpperCase().includes("FRANQUIA") || selectedPartner.plano?.toUpperCase().includes("DIGITAL") || selectedPartner.plano?.toUpperCase().includes("MASTER") || selectedPartner.plano?.toUpperCase() === "PLATINUM";
                     const teamMembers = partners.filter(p => p.parentPartnerId === selectedPartner.id);
                     const directLeads = leads.filter(l => l.parceiroId === selectedPartner.id);
@@ -8162,6 +8131,8 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                     ];
 
                     if (combinedLeads.length === 0) {
+                      // Perfis de energia sem leads financeiros mostram só a operação solar
+                      if (blocoSolar) return blocoSolar;
                       return (
                         <p className="text-xs text-slate-500 text-center py-6 font-medium">
                           Nenhum lead registrado por este parceiro ou equipe até o momento.
@@ -8170,6 +8141,9 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                     }
 
                     return (
+                      <div className="space-y-5">
+                      {blocoSolar}
+                      {blocoSolar && <p className="text-xs font-extrabold text-slate-700 border-t border-slate-100 pt-4">Leads Financeiros</p>}
                       <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
                         <div className="flex justify-between items-center pb-2 border-b border-slate-50">
                           <p className="text-xs text-slate-600 font-extrabold">Total de {combinedLeads.length} lead(s) na operação:</p>
@@ -8299,6 +8273,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                             );
                           })}
                         </div>
+                      </div>
                       </div>
                     );
                   })()}
