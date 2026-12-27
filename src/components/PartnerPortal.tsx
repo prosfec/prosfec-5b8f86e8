@@ -9930,15 +9930,6 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                           </button>
                         </div>
                       )}
-
-                      {/* Info Tips footer */}
-                      <div className="bg-emerald-50/60 border border-emerald-100/60 p-4 rounded-2xl space-y-2 text-[11px] text-emerald-800 font-medium">
-                        <span className="font-extrabold block">💡 Como funciona o fluxo de captação ativa?</span>
-                        <ul className="list-disc pl-4 space-y-1 text-slate-600 leading-normal">
-                          <li>Utilize <strong className="text-[#0A3D2E]">Cadastrar Lead</strong> para criar um cadastro diretamente no seu CRM de atendimento.</li>
-                          <li>Ou clique em <strong className="text-[#0A3D2E]">Iniciar Prospecção</strong> para abrir o WhatsApp e enviar a proposta de fomento de capital de giro!</li>
-                        </ul>
-                      </div>
                     </div>
                   )}
 
