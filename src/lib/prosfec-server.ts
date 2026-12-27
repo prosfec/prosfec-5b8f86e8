@@ -590,67 +590,24 @@ export function createExpressApp() {
     return [];
   }
 
-  // Etapa 4 — busca assistida por IA com pesquisa Google (somente lista de CNPJs)
+  // Etapa 4 — sugestão por IA (AI Gateway, sem pesquisa na web). Os candidatos
+  // só são aceitos depois de conferidos na Receita Federal por quem chama.
   async function discoverCnpjWithAiSearch(
     nomeEmpresa: string,
     cidade?: string,
     estado?: string,
     endereco?: string,
   ): Promise<string[]> {
-    const apiKey = optionalEnv("GEMINI_API_KEY");
-    if (!apiKey) return [];
-    const prompt = [
-      `Encontre o CNPJ do estabelecimento abaixo usando a pesquisa Google.`,
-      `Nome: ${nomeEmpresa}`,
-      cidade ? `Cidade: ${cidade}` : "",
-      estado ? `UF: ${estado}` : "",
-      endereco ? `Endereço: ${endereco}` : "",
-      `Responda APENAS com os CNPJs encontrados, um por linha, no formato 00.000.000/0000-00.`,
-      `Não explique nada. Se não encontrar com segurança, responda exatamente NENHUM.`,
-      `Nunca invente um número.`,
-    ]
-      .filter(Boolean)
-      .join("\n");
-
-    // Tenta com pesquisa Google (exige faturamento); se recusar, consulta direta ao modelo.
-    const attempts: Array<{ model: string; search: boolean }> = [
-      { model: "gemini-3.1-flash-lite", search: true },
-      { model: "gemini-3.1-flash-lite", search: false },
-      { model: "gemini-flash-lite-latest", search: false },
-    ];
-    for (const { model, search } of attempts) {
-      try {
-        const resp = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-          {
-            method: "POST",
-            headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              ...(search ? { tools: [{ google_search: {} }] } : {}),
-            }),
-            signal: AbortSignal.timeout(20_000),
-          },
-        );
-        if (!resp.ok) {
-          console.warn(`[CNPJ Discovery] Busca IA (${model}) respondeu ${resp.status}.`);
-          continue;
-        }
-        const data: any = await resp.json();
-        const text = (data?.candidates?.[0]?.content?.parts || [])
-          .map((p: any) => p?.text || "")
-          .join("\n");
-        const candidates = extractCnpjDigits(text);
-        if (candidates.length > 0) {
-          console.log(`[CNPJ Discovery] ${candidates.length} candidato(s) via busca IA (${model}).`);
-          return candidates;
-        }
-        return [];
-      } catch (err) {
-        console.warn(`[CNPJ Discovery] Falha na busca IA (${model}):`, err);
-      }
-    }
-    return [];
+    const { sugerirCnpjsIa } = await import("./cnpjIa.server");
+    const sugeridos = await sugerirCnpjsIa({
+      nome: nomeEmpresa,
+      ...(cidade ? { cidade } : {}),
+      ...(estado ? { estado } : {}),
+      ...(endereco ? { endereco } : {}),
+    });
+    const candidates = Array.from(new Set(extractCnpjDigits(sugeridos.join("\n"))));
+    if (candidates.length > 0) console.log(`[CNPJ Discovery] ${candidates.length} candidato(s) via IA.`);
+    return candidates;
   }
 
   // Cadeia de descoberta: dados inline -> site oficial -> busca IA
