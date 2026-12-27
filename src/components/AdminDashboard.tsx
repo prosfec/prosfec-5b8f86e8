@@ -1,4 +1,6 @@
 // @ts-nocheck
+import { Timestamp } from "firebase/firestore";
+import { CICLOS_SOLARES, NOMES_CICLOS, cicloDoLead, primeiroPagamento, liquidavelPelaMesa, proximaJanela, formatarDiaPagamento, type CicloSolar } from "../lib/calendarioComissaoEnergia";
 import { RankingEquipeEnergia } from "./RankingEquipeEnergia";
 import ModalCriarSimulacaoEnergia from "./ModalCriarSimulacaoEnergia";
 import { CardPropostasChatEnergia } from "./CardPropostasChatEnergia";
@@ -117,12 +119,6 @@ import {
   withoutMensalidades,
   onlyMensalidades,
   buildWhatsAppUrl,
-  etapaCicloEnergia,
-  cicloComissaoEnergia,
-  diasAteProximoDia,
-  CICLO_ENERGIA_FECHAMENTO,
-  CICLO_ENERGIA_NOTA_FISCAL,
-  CICLO_ENERGIA_PAGAMENTO
 
 } from "../utils";
 import LeadWorkspaceModal, { ETAPAS_LABELS } from "./LeadWorkspaceModal";
@@ -1375,10 +1371,12 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
       const saqueRef = doc(db, "solicitacoes_comissao", sol.id);
       const saqueSnap = await tx.get(saqueRef);
       if (!saqueSnap.exists() || saqueSnap.data().status !== "pendente") throw new Error("Este saque já foi processado. Atualize o painel.");
+      const idsAtuais = saqueSnap.data().detalhes?.leadIds;
+      if (Array.isArray(idsAtuais) && JSON.stringify(idsAtuais) !== JSON.stringify(ids)) throw new Error("Os contratos vinculados ao saque mudaram. Atualize o painel.");
       const leadSnaps = await Promise.all(ids.map(id => tx.get(doc(db, "leads_energia", id))));
       const total = leadSnaps.reduce((sum, snap) => {
         const lead = snap.data();
-        if (!lead || lead.parceiroId !== sol.partnerId || lead.status !== "concluido" || lead.comissaoStatus !== "solicitada" || lead.comissaoSolicitadaEm !== saqueSnap.data()?.dataSolicitacao) {
+        if (!lead || lead.parceiroId !== sol.partnerId || lead.status !== "concluido" || lead.comissaoStatus !== "solicitada" || lead.comissaoSolicitadaEm !== saqueSnap.data()?.dataSolicitacao || cicloDoLead(lead) !== (saqueSnap.data().cicloPagamento || "mensal_25")) {
           throw new Error("Os contratos deste saque mudaram. Confira os valores antes de continuar.");
         }
         return sum + Math.round(Number(lead.comissaoParceiro || 0) * 100);
@@ -3340,18 +3338,27 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
     const descontoAplicado = parseValorBR(energiaFechamentoDesconto);
     const bonus = energiaFechamentoIndicador ? parseValorBR(energiaFechamentoBonus) : 0;
     const calc = calculoFechamento;
+    const fechadoEm = new Date();
+    const ciclo = calc?.ciclo === "semanal" || calc?.ciclo === "quinzenal" ? calc.ciclo : "mensal_25";
+    const alvoFechamento = leadsEnergia.find((l: any) => l.id === leadId);
+    const jaFechado = alvoFechamento?.fechadoEm || alvoFechamento?.status === "concluido";
+    let pagamentoPrevistoEm = "";
+    if (!jaFechado) {
+      try { pagamentoPrevistoEm = primeiroPagamento(ciclo, fechadoEm).toISOString(); }
+      catch (error) { toast.error(error instanceof Error ? error.message : "Confira a data de fechamento."); return; }
+    }
     await handleUpdateEnergiaStatus(leadId, "concluido", {
       consumoKwhMes,
       comissaoParceiro,
-      comissaoStatus: "acumulada",
-      fechadoEm: new Date().toISOString(),
+      comissaoStatus: jaFechado ? (alvoFechamento?.comissaoStatus || "acumulada") : "acumulada",
+      ...(!jaFechado ? { fechadoEm: fechadoEm.toISOString(), calendarioComissaoVersao: 1, pagamentoPrevistoEm, pagamentoPrevistoTimestamp: Timestamp.fromDate(new Date(pagamentoPrevistoEm)) } : {}),
       fechadoPor: "Mesa PROSFEC",
       ...(tarifaKwh > 0 ? { tarifaKwh } : {}),
       ...(energiaFechamentoDesconto.trim() ? { descontoAplicado } : {}),
       ...(calc && calc.base > 0 ? { baseFaturadaEnergia: calc.base } : {}),
       ...(energiaFechamentoUsina ? { usinaFechamento: energiaFechamentoUsina } : {}),
       ...(calc?.pctVendedor != null ? { comissaoParceiroPct: calc.pctVendedor } : {}),
-      ...(calc?.ciclo ? { cicloPagamento: calc.ciclo } : {}),
+      ...(!jaFechado ? { cicloPagamento: ciclo } : {}),
       ...(calc && calc.base > 0 ? { comissionamentoSnapshot: { ...calc, adesaoRegistrada: comissaoParceiro, usina: energiaFechamentoUsina, kwh: consumoKwhMes, tarifa: tarifaKwh, descontoPct: descontoAplicado } } : {}),
       ...(energiaFechamentoIndicador && bonus > 0 ? {
         patrocinadorId: energiaFechamentoIndicador.id,
@@ -3381,8 +3388,8 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
     }
   };
 
-  // Liquidação direta pela Mesa (dia 25), sem depender de solicitação do parceiro
-  const handleLiquidarCicloEnergia = async (parceiroId: string, parceiroNome: string) => {
+  // Liquidação direta pela Mesa, separada por ciclo e sem depender de solicitação.
+  const handleLiquidarCicloEnergia = async (parceiroId: string, parceiroNome: string, ciclo: CicloSolar) => {
     if (userRole === "contador") {
       toast.error("Somente a administração pode liquidar comissões.");
       return;
@@ -3390,7 +3397,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
     const elegiveis = leadsEnergia.filter((l: any) =>
       (l.parceiroId || "") === parceiroId && (l.status || "novo") === "concluido" &&
       (l.comissaoStatus || "acumulada") !== "paga" && Number(l.comissaoParceiro) > 0 &&
-      cicloComissaoEnergia(l) === "vigente"
+      cicloDoLead(l) === ciclo && liquidavelPelaMesa(l)
     );
     if (elegiveis.length === 0) return;
     const total = elegiveis.reduce((acc: number, l: any) => acc + (Number(l.comissaoParceiro) || 0), 0);
@@ -3401,7 +3408,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
     setEnergiaSavingId(parceiroId);
     try {
       const pendentesSnap = await getDocs(query(collection(db, "solicitacoes_comissao"), where("partnerId", "==", parceiroId)));
-      const pendentes = pendentesSnap.docs.filter(s => s.data().origem === "energia_solar" && s.data().status === "pendente");
+      const pendentes = pendentesSnap.docs.filter(s => s.data().origem === "energia_solar" && s.data().status === "pendente" && (s.data().cicloPagamento || "mensal_25") === ciclo);
       const vinculados = await Promise.all(pendentes.map(async s => ({ snap: s, ids: await energiaIdsDoSaque({ id: s.id, ...s.data() } as SolicitacaoComissao) })));
       const idsPendentes = vinculados.flatMap(v => v.ids);
       if (new Set(idsPendentes).size !== idsPendentes.length) throw new Error("Há saques com contratos sobrepostos. Confira antes de pagar.");
@@ -3410,17 +3417,19 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
         const saqueSnaps = await Promise.all(vinculados.map(v => tx.get(v.snap.ref)));
         const leadSnaps = await Promise.all(elegiveis.map((l: any) => tx.get(doc(db, "leads_energia", l.id))));
         const leadMap = new Map(leadSnaps.map(s => [s.id, s]));
+        const totalAtual = leadSnaps.reduce((sum, snap) => sum + Math.round(Number(snap.data()?.comissaoParceiro || 0) * 100), 0);
+        if (totalAtual !== Math.round(total * 100)) throw new Error("O valor das comissões mudou. Confira antes de pagar.");
         for (let i = 0; i < vinculados.length; i++) {
           const saque = saqueSnaps[i].data();
           const { ids } = vinculados[i];
-          if (!saque || saque.status !== "pendente" || ids.some(id => !leadMap.has(id))) throw new Error("O saque mudou ou inclui contratos fora deste pagamento. Atualize o painel.");
+          if (!saque || saque.status !== "pendente" || saque.partnerId !== parceiroId || (saque.cicloPagamento || "mensal_25") !== ciclo || JSON.stringify(saque.detalhes?.leadIds || ids) !== JSON.stringify(ids) || ids.some(id => !leadMap.has(id))) throw new Error("O saque mudou ou inclui contratos fora deste pagamento. Atualize o painel.");
           const valor = ids.reduce((sum, id) => sum + Math.round(Number(leadMap.get(id)?.data()?.comissaoParceiro || 0) * 100), 0);
           if (valor !== Math.round(Number(saque.valor) * 100)) throw new Error("O valor de um saque não corresponde aos contratos. Confira antes de pagar.");
         }
         for (const snap of leadSnaps) {
           const lead = snap.data();
           const status = lead?.comissaoStatus || "acumulada";
-          if (!lead || lead.parceiroId !== parceiroId || lead.status !== "concluido" || !["acumulada", "solicitada"].includes(status) || (status === "solicitada" && !idsPendentes.includes(snap.id)) || (status === "acumulada" && idsPendentes.includes(snap.id))) {
+          if (!lead || lead.parceiroId !== parceiroId || cicloDoLead(lead) !== ciclo || !liquidavelPelaMesa(lead) || !["acumulada", "solicitada"].includes(status) || (status === "solicitada" && !idsPendentes.includes(snap.id)) || (status === "acumulada" && idsPendentes.includes(snap.id))) {
             throw new Error("Uma comissão mudou ou possui saque sem vínculo confirmado. Atualize o painel.");
           }
           if (status === "solicitada" && !vinculados.some(v => v.ids.includes(snap.id) && lead.comissaoSolicitadaEm === v.snap.data().dataSolicitacao)) throw new Error("A solicitação deste contrato mudou. Atualize o painel.");
@@ -3595,35 +3604,17 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
       .reduce((acc: number, l: any) => acc + (Number(l.comissaoParceiro) || 0), 0)
   };
 
-  // Ciclo mensal: fechamento dia 10, NF dia 20 (interno), pagamento dia 25
-  const energiaCicloEtapa = etapaCicloEnergia();
-
-  // Consolidado por parceiro, separado em ciclo vigente (até dia 10) e comissões futuras
-  const agruparEnergiaPorParceiro = (ciclo: "vigente" | "futuro") => Array.from(
-    energiaConcluidos
-      .filter((l: any) => (l.comissaoStatus || "acumulada") !== "paga" && Number(l.comissaoParceiro) > 0 && cicloComissaoEnergia(l) === ciclo)
-      .reduce((acc: Map<string, { id: string; nome: string; contratos: number; total: number; solicitado: boolean }>, l: any) => {
+  const agruparEnergiaPorParceiro = (ciclo: CicloSolar) => Array.from(
+    energiaConcluidos.filter((l: any) => cicloDoLead(l) === ciclo && ["acumulada", "solicitada"].includes(l.comissaoStatus || "acumulada") && Number(l.comissaoParceiro) > 0)
+      .reduce((acc: Map<string, any>, l: any) => {
         const id = l.parceiroId || "";
         if (!id) return acc;
-        const atual = acc.get(id);
-        acc.set(id, {
-          id,
-          nome: l.parceiroNome || "Parceiro",
-          contratos: (atual?.contratos || 0) + 1,
-          total: (atual?.total || 0) + (Number(l.comissaoParceiro) || 0),
-          solicitado: (atual?.solicitado || false) || (l.comissaoStatus === "solicitada")
-        });
+        const atual = acc.get(id) || { id, nome: l.parceiroNome || "Parceiro", contratos: 0, total: 0, liquidavel: 0, solicitado: false };
+        acc.set(id, { ...atual, contratos: atual.contratos + 1, total: atual.total + Number(l.comissaoParceiro), liquidavel: atual.liquidavel + (liquidavelPelaMesa(l) ? Number(l.comissaoParceiro) : 0), solicitado: atual.solicitado || l.comissaoStatus === "solicitada" });
         return acc;
       }, new Map()).values()
-  ).sort((a, b) => b.total - a.total);
-  const energiaPagamentosPorParceiro = agruparEnergiaPorParceiro("vigente");
-  const energiaFuturasPorParceiro = agruparEnergiaPorParceiro("futuro");
-  const energiaTotalVigente = energiaPagamentosPorParceiro.reduce((a, p) => a + p.total, 0);
-  const energiaTotalFuturo = energiaFuturasPorParceiro.reduce((a, p) => a + p.total, 0);
-  const energiaProximoMesLabel = (() => {
-    const h = new Date();
-    return new Date(h.getFullYear(), h.getMonth() + 1, 1).toLocaleDateString("pt-BR", { month: "long" });
-  })();
+  ).sort((a: any, b: any) => b.total - a.total);
+  const energiaPagamentosPorParceiro = CICLOS_SOLARES.flatMap(c => agruparEnergiaPorParceiro(c));
 
 
   const adminNavItems = [
@@ -5062,113 +5053,21 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                   {energiaSubTab === "ranking" && <RankingEquipeEnergia partners={partners} leads={leadsEnergia} />}
 
                   {energiaSubTab === "ciclo" && (
-                  <div className="bg-white/80 backdrop-blur-xl border border-slate-200 rounded-2xl p-3 space-y-2.5">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-                        <p className="text-[9px] font-black text-amber-700 uppercase tracking-wide">Ciclo vigente (dia {CICLO_ENERGIA_PAGAMENTO})</p>
-                        <p className="font-black text-sm text-amber-800 tabular-nums">{formatCurrencyBRL(energiaTotalVigente)}</p>
-                      </div>
-                      <div className="bg-sky-50 border border-sky-200 rounded-xl px-3 py-2">
-                        <p className="text-[9px] font-black text-sky-700 uppercase tracking-wide">Previsão próximo ciclo</p>
-                        <p className="font-black text-sm text-sky-800 tabular-nums">{formatCurrencyBRL(energiaTotalFuturo)}</p>
-                      </div>
-                      <div className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-                        <p className="text-[9px] font-black text-slate-500 uppercase tracking-wide">Total em aberto</p>
-                        <p className="font-black text-sm text-slate-800 tabular-nums">{formatCurrencyBRL(energiaTotalVigente + energiaTotalFuturo)}</p>
-                      </div>
-                    </div>
-                    {energiaCicloEtapa === "encerrado" && (
-                      <div className="bg-emerald-900 border border-emerald-800 rounded-xl px-3 py-2">
-                        <p className="text-[10px] font-bold text-emerald-50">
-                          Ciclo do mês encerrado. Próximo fechamento no dia {CICLO_ENERGIA_FECHAMENTO} (em {diasAteProximoDia(CICLO_ENERGIA_FECHAMENTO)} dias) e pagamento no dia {CICLO_ENERGIA_PAGAMENTO} (em {diasAteProximoDia(CICLO_ENERGIA_PAGAMENTO)} dias).
-                        </p>
-                      </div>
-                    )}
-                    <div className="flex items-center gap-2">
-                      <Zap className="w-3.5 h-3.5 text-amber-600" />
-                      <h4 className="text-[11px] font-black text-slate-800 uppercase tracking-wide">Ciclo Mensal de Comissões — Energia Solar</h4>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                      {[
-                        { chave: "apuracao", titulo: `Dia ${CICLO_ENERGIA_FECHAMENTO} • Fechamento`, texto: "Apuração das vendas concluídas no mês." },
-                        { chave: "nota_fiscal", titulo: `Dia ${CICLO_ENERGIA_NOTA_FISCAL} • Nota Fiscal`, texto: "Conferir relatório e enviar a NF da parceria (interno)." },
-                        { chave: "pagamento", titulo: `Dia ${CICLO_ENERGIA_PAGAMENTO} • Pagamento`, texto: "Repasse das comissões aos parceiros via PIX." }
-                      ].map(etapa => {
-                        const ativa = energiaCicloEtapa === etapa.chave;
-                        return (
-                          <div
-                            key={etapa.chave}
-                            className={`rounded-xl border p-2.5 ${ativa ? "bg-amber-50 border-amber-300" : "bg-slate-50 border-slate-200"}`}
-                          >
-                            <p className={`text-[10px] font-black uppercase tracking-wide ${ativa ? "text-amber-700" : "text-slate-500"}`}>{etapa.titulo}</p>
-                            <p className="text-[10px] font-medium text-slate-600 mt-0.5 leading-relaxed">{etapa.texto}</p>
-                          </div>
-                        );
+                    <div className="space-y-3">
+                      {CICLOS_SOLARES.map(ciclo => {
+                        const grupos = agruparEnergiaPorParceiro(ciclo);
+                        return <section key={ciclo} className="rounded-2xl border border-energy-portal-line bg-energy-portal-surface p-4 text-energy-portal-ink space-y-3">
+                          <h3 className="font-bold">Ciclo {NOMES_CICLOS[ciclo]}</h3>
+                          <p className="text-sm text-energy-portal-muted">{ciclo === "semanal" ? "Vendas seg–sex; pagamento na sexta seguinte" : ciclo === "quinzenal" ? "Dias 1–15: dia 20; dias 16–fim: dia 5 seguinte" : "Fechamento dia 10; NF dia 20; pagamento dia 25"} • Próxima janela: {formatarDiaPagamento(proximaJanela(ciclo, new Date()))}</p>
+                          <p className="text-sm">Total em aberto: <strong>{formatCurrencyBRL(grupos.reduce((sum, p) => sum + p.total, 0))}</strong></p>
+                          {grupos.length === 0 && <p className="text-sm text-energy-portal-muted">Nenhuma comissão em aberto neste ciclo.</p>}
+                          {grupos.map(p => <div key={p.id} className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-3 rounded-xl bg-energy-portal-soft p-3">
+                            <div className="min-w-0"><p className="font-semibold truncate">{p.nome}</p><p className="text-xs">{p.contratos} contrato(s) • Total: {formatCurrencyBRL(p.total)} • A liquidar: {formatCurrencyBRL(p.liquidavel)}{p.solicitado ? " • Saque solicitado" : ""}</p></div>
+                            <button onClick={() => handleLiquidarCicloEnergia(p.id, p.nome, ciclo)} disabled={p.liquidavel <= 0 || energiaSavingId === p.id || userRole === "contador"} className="rounded-lg bg-energy-portal-action text-energy-portal-inverse px-3 py-2 text-xs font-bold disabled:opacity-50 cursor-pointer">{energiaSavingId === p.id ? "Registrando..." : `Liquidar ${NOMES_CICLOS[ciclo]}`}</button>
+                          </div>)}
+                        </section>;
                       })}
                     </div>
-
-                    {energiaCicloEtapa === "nota_fiscal" && (
-                      <div className="bg-blue-50 border border-blue-200 rounded-xl px-3 py-2">
-                        <p className="text-[10px] font-bold text-blue-800">
-                          Período de envio da NF da parceria — limite dia {CICLO_ENERGIA_NOTA_FISCAL}. (Informação interna da Mesa)
-                        </p>
-                      </div>
-                    )}
-                    {energiaCicloEtapa === "pagamento" && (
-                      <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
-                        <p className="text-[10px] font-bold text-emerald-800">
-                          Janela de pagamento das comissões solares aberta (dia {CICLO_ENERGIA_PAGAMENTO}).
-                        </p>
-                      </div>
-                    )}
-
-                    {energiaPagamentosPorParceiro.length > 0 && (
-                      <div className="space-y-1.5">
-                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-wide">Ciclo vigente — prontas para pagamento</p>
-                        {energiaPagamentosPorParceiro.map(p => (
-                          <div key={p.id} className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-                            <div className="min-w-0">
-                              <p className="text-[11px] font-black text-slate-800 truncate">{p.nome}</p>
-                              <p className="text-[10px] font-semibold text-slate-500">
-                                {p.contratos} contrato{p.contratos > 1 ? "s" : ""} • {formatCurrencyBRL(p.total)}
-                                {p.solicitado && <span className="ml-1 text-amber-700">• saque solicitado</span>}
-                              </p>
-                            </div>
-                            <button
-                              onClick={() => handleLiquidarCicloEnergia(p.id, p.nome)}
-                              disabled={energiaSavingId === p.id || userRole === "contador"}
-                              className="shrink-0 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg font-extrabold text-[10px] cursor-pointer"
-                            >
-                              {energiaSavingId === p.id ? "Registrando..." : "Liquidar Pagamento"}
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {energiaFuturasPorParceiro.length > 0 && (
-                      <div className="space-y-1.5">
-                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-wide">Comissões futuras — próximo ciclo</p>
-                        {energiaFuturasPorParceiro.map(p => (
-                          <div key={p.id} className="flex items-center justify-between gap-2 bg-sky-50/60 border border-sky-200 rounded-xl px-3 py-2">
-                            <div className="min-w-0">
-                              <p className="text-[11px] font-black text-slate-800 truncate">{p.nome}</p>
-                              <p className="text-[10px] font-semibold text-slate-500">
-                                {p.contratos} contrato{p.contratos > 1 ? "s" : ""} • {formatCurrencyBRL(p.total)}
-                              </p>
-                            </div>
-                            <span className="shrink-0 px-2 py-1 bg-sky-100 text-sky-800 rounded-lg font-extrabold text-[9px] uppercase tracking-wide">
-                              Agendado para {energiaProximoMesLabel}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {energiaPagamentosPorParceiro.length === 0 && energiaFuturasPorParceiro.length === 0 && (
-                      <p className="text-[10px] font-semibold text-slate-400 text-center py-3">Nenhuma comissão em aberto.</p>
-                    )}
-                  </div>
                   )}
 
                   {fichaEnergiaLeadId && leadsEnergia.find((l: any) => l.id === fichaEnergiaLeadId) && (
@@ -6672,7 +6571,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                       ? "bg-sky-50 text-sky-700 border border-sky-200"
                                       : "bg-emerald-50 text-emerald-700 border border-emerald-200"
                                   }`}>
-                                    {(sol as any).origem === "vendas" ? "Comissões de Vendas" : (sol as any).origem === "energia_solar" ? "Comissões de Energia Solar" : "Serviços Passo 6"}
+                                    {(sol as any).origem === "vendas" ? "Comissões de Vendas" : (sol as any).origem === "energia_solar" ? `Energia Solar — ${NOMES_CICLOS[(sol as any).cicloPagamento || "mensal_25"] || "Mensal"}` : "Serviços Passo 6"}
                                   </span>
                                 </td>
 

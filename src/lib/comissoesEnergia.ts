@@ -46,7 +46,7 @@ export const ROTULO_CICLO: Record<CicloPagamentoEnergia, string> = {
   mensal_20: "Mensal — pagamento até dia 20 (2 parcelas)",
   mensal_25: "Mensal — fechamento dia 10, pagamento dia 25",
   semanal: "Semanal — pagamento na sexta-feira seguinte",
-  quinzenal: "Quinzenal — vendas de 1 a 15 e de 16 ao último dia do mês; pagamento em até 5 dias após cada quinzena",
+  quinzenal: "Quinzenal — vendas de 1 a 15: pagamento dia 20; vendas de 16 ao último dia: pagamento dia 5 do mês seguinte",
 };
 
 export interface CalculoComissaoEnergia {

@@ -32,3 +32,5 @@
 - Loyalty discounts (12/24 months) are optional per discount band (`f12`/`f24`) and the first band may start above 0 kWh; the 121 table upgrades saved catalogs in memory via `versaoDescontos` and persists only on explicit save, because admin edits must never be overwritten.
 - Opportunity Raio-X uses on-demand AI (Lovable AI Gateway, `src/lib/raioXIa.server.ts`) cached in `parceiros/{id}/raiox_ia`, because the static estimate was unreliable and AI should only run when a partner asks.
 - CNPJ discovery never calls AI; the opportunity card opens the browser search through `janelaLateralGoogle`, while typed CNPJs keep the official lookup, because the owner chose manual discovery without AI credit usage. Preserve the independent Raio-X AI flow.
+
+- Solar payment calendars are centralized in `src/lib/calendarioComissaoEnergia.ts`; only new closings get a calendar version and frozen due date, while all unversioned historical contracts stay monthly. Partner withdrawal checks, Firestore rules and ADM settlement must agree, because payment timing and concurrent settlement cannot diverge.

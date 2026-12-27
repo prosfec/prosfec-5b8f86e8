@@ -3,6 +3,8 @@ import { DesempenhoAssessorEnergia } from "./DesempenhoAssessorEnergia";
 import LinkIndicacaoEnergia from "./LinkIndicacaoEnergia";
 import MinhaRedeEnergia from "./MinhaRedeEnergia";
 import EnergyAcademyModal from "./EnergyAcademyModal";
+import ComissoesCiclosEnergiaModal from "./ComissoesCiclosEnergiaModal";
+import { cicloDoLead, liberadoHoje, resumoComissoes, NOMES_CICLOS, type CicloSolar } from "../lib/calendarioComissaoEnergia";
 import { LinkAssinaturaChat } from "./LinkAssinaturaChat";
 import { CardPropostasChatEnergia, SolicitarCotacaoEnergia } from "./CardPropostasChatEnergia";
 import { CardSolicitacaoCotacaoEnergia } from "./CardSolicitacaoCotacaoEnergia";
@@ -40,7 +42,7 @@ import {
 } from "firebase/firestore";
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, updatePassword } from "firebase/auth";
 import { db, auth, storage, handleFirestoreError, OperationType, createNotification } from "../firebase";
-import { formatCurrencyBRL, triggerWebhookSimulation, validateCNPJ, validateCPF, validatePhone, getAppDomain, buildWhatsAppUrl, buildEnergiaSolarWhatsAppMessage, buildCampanhaCPWhatsAppMessage, buildEnergiaFollowUpWhatsAppMessage, precisaFollowUpEnergia, isJanelaSaqueMensal, proximoPagamentoEnergiaLabel, cicloComissaoEnergia } from "../utils";
+import { formatCurrencyBRL, triggerWebhookSimulation, validateCNPJ, validateCPF, validatePhone, getAppDomain, buildWhatsAppUrl, buildEnergiaSolarWhatsAppMessage, buildCampanhaCPWhatsAppMessage, buildEnergiaFollowUpWhatsAppMessage, precisaFollowUpEnergia } from "../utils";
 import { toast } from "sonner";
 import { FichaCnpjErrorBoundary } from "./FichaCnpjErrorBoundary";
 import { TermosDeUsoContent } from "./TermosDeUsoContent";
@@ -1213,8 +1215,7 @@ export default function PartnerPortal({
   const [energiaStatusFilter, setEnergiaStatusFilter] = useState<string>("todos");
   const [energiaNotaDraft, setEnergiaNotaDraft] = useState<{ [leadId: string]: string }>({});
   const [energiaNotaSavingId, setEnergiaNotaSavingId] = useState<string | null>(null);
-  const [energiaSaqueOpen, setEnergiaSaqueOpen] = useState(false);
-  const [energiaSaquePix, setEnergiaSaquePix] = useState("");
+  const [energiaFinanceiroOpen, setEnergiaFinanceiroOpen] = useState(false);
   const [energiaSaqueSubmitting, setEnergiaSaqueSubmitting] = useState(false);
   // ⚡ Cadastro manual de lead de energia solar (controle de referência do parceiro)
   const [energiaManualOpen, setEnergiaManualOpen] = useState(false);
@@ -2066,31 +2067,19 @@ export default function PartnerPortal({
     return new Date(lead.ultimaMovimentacaoMesaEm).getTime() > visto;
   };
 
-  // Comissões acumuladas: vigente = fechadas até dia 10 (pagas dia 25); futuro = a partir do dia 11 (mês seguinte)
-  const energiaComissoesAbertas = energiaLeads.filter((l: any) =>
-    (l.status || "novo") === "concluido" && (l.comissaoStatus || "acumulada") === "acumulada" && Number(l.comissaoParceiro) > 0
-  );
-  const energiaElegiveisCiclo = energiaComissoesAbertas.filter((l: any) => cicloComissaoEnergia(l) === "vigente");
-  const energiaComissaoAcumulada = energiaElegiveisCiclo.reduce((acc: number, l: any) => acc + (Number(l.comissaoParceiro) || 0), 0);
-  const energiaComissaoFutura = energiaComissoesAbertas
-    .filter((l: any) => cicloComissaoEnergia(l) === "futuro")
-    .reduce((acc: number, l: any) => acc + (Number(l.comissaoParceiro) || 0), 0);
-  const energiaProximoMesLabel = (() => {
-    const h = new Date();
-    return new Date(h.getFullYear(), h.getMonth() + 1, 1).toLocaleDateString("pt-BR", { month: "long" });
-  })();
+  const energiaResumoFinanceiro = resumoComissoes(energiaLeads);
 
-  const handleSolicitarSaqueEnergia = async () => {
-    if (!currentPartner || energiaComissaoAcumulada <= 0 || energiaSaqueSubmitting) return;
-    if (!isJanelaSaqueMensal()) {
-      toast.error("Os pagamentos de comissão solar são liberados apenas no dia 25.");
-      return;
+  const handleSolicitarSaqueEnergia = async (ciclo: CicloSolar, chavePix: string) => {
+    if (!currentPartner || energiaSaqueSubmitting) return false;
+    const elegiveis = energiaLeads.filter((l: any) => cicloDoLead(l) === ciclo && liberadoHoje(l));
+    if (!elegiveis.length) {
+      toast.error("Não há comissões liberadas para este ciclo hoje.");
+      return false;
     }
-    if (!energiaSaquePix.trim()) {
+    if (!chavePix.trim()) {
       toast.error("Informe a sua chave PIX.");
-      return;
+      return false;
     }
-    const elegiveis = energiaElegiveisCiclo;
     setEnergiaSaqueSubmitting(true);
     try {
       const agora = new Date().toISOString();
@@ -2099,7 +2088,7 @@ export default function PartnerPortal({
         const snaps = await Promise.all(elegiveis.map((l: any) => tx.get(doc(db, "leads_energia", l.id))));
         const centavos = snaps.reduce((sum, snap) => {
           const lead = snap.data();
-          if (!lead || lead.parceiroId !== currentPartner.id || lead.status !== "concluido" || (lead.comissaoStatus || "acumulada") !== "acumulada" || Number(lead.comissaoParceiro) <= 0 || cicloComissaoEnergia(lead) !== "vigente") {
+          if (!lead || lead.parceiroId !== currentPartner.id || lead.status !== "concluido" || (lead.comissaoStatus || "acumulada") !== "acumulada" || Number(lead.comissaoParceiro) <= 0 || cicloDoLead(lead) !== ciclo || !liberadoHoje(lead)) {
             throw new Error("Uma comissão mudou. Atualize o painel antes de solicitar novamente.");
           }
           return sum + Math.round(Number(lead.comissaoParceiro) * 100);
@@ -2111,11 +2100,12 @@ export default function PartnerPortal({
           partnerEmail: currentPartner.email || "",
           partnerWhatsapp: (currentPartner as any).whatsapp || "",
           partnerPlano: currentPartner.plano || "",
-          chavePix: energiaSaquePix.trim(),
+          chavePix: chavePix.trim(),
+          cicloPagamento: ciclo,
           valor: centavos,
           status: "pendente",
           origem: "energia_solar",
-          origemLabel: "Comissões de Energia Solar",
+          origemLabel: `Comissões de Energia Solar — ${NOMES_CICLOS[ciclo]}`,
           dataSolicitacao: agora,
           detalhes: {
             quantidadeContratos: snaps.length,
@@ -2123,7 +2113,7 @@ export default function PartnerPortal({
             leadIds: snaps.map(s => s.id)
           }
         });
-        for (const snap of snaps) tx.update(snap.ref, { comissaoStatus: "solicitada", comissaoSolicitadaEm: agora });
+        for (const snap of snaps) tx.update(snap.ref, { comissaoStatus: "solicitada", comissaoSolicitadaEm: agora, comissaoSolicitacaoId: saqueRef.id });
         return centavos;
       });
       setEnergiaLeads(prev => prev.map(l =>
@@ -2131,12 +2121,13 @@ export default function PartnerPortal({
           ? { ...l, comissaoStatus: "solicitada", comissaoSolicitadaEm: agora }
           : l
       ));
-      setEnergiaSaqueOpen(false);
-      setEnergiaSaquePix("");
+
       toast.success(`Solicitação de saque de ${formatCurrencyBRL(valor)} enviada.`);
+      return true;
     } catch (error) {
       console.error("Erro ao solicitar saque de energia solar:", error);
-      toast.error("Não foi possível registrar a solicitação de saque.");
+      toast.error(error instanceof Error ? error.message : "Não foi possível registrar a solicitação de saque.");
+      return false;
     } finally {
       setEnergiaSaqueSubmitting(false);
     }
@@ -2220,70 +2211,14 @@ export default function PartnerPortal({
                             ))}
                           </div>
 
-                          <div className="rounded-2xl bg-gradient-to-br from-[#0A3D2E] via-[#072B20] to-[#031A13] border border-emerald-900/60 shadow-md text-white p-4 flex flex-col gap-3">
-                            <div className="flex items-start justify-between gap-2">
-                              <div>
-                                <p className="text-[10px] font-semibold text-emerald-200/70 uppercase tracking-wider">Comissão do Ciclo</p>
-                                <p className="font-mono text-2xl font-black tabular-nums mt-1 text-emerald-400">{formatCurrencyBRL(energiaComissaoAcumulada)}</p>
-                              </div>
-                              <span className="text-[10px] text-emerald-100/70 text-right leading-tight flex items-center gap-1.5">
-                                <span className="w-1.5 h-1.5 rounded-full bg-[#00A86B] animate-pulse" />
-                                <span>Fechamento dia 10<br />Pagamento dia 25</span>
-                              </span>
-                            </div>
-                            {isJanelaSaqueMensal() && energiaComissaoAcumulada > 0 ? (
-                              !energiaSaqueOpen ? (
-                                <button
-                                  onClick={() => setEnergiaSaqueOpen(true)}
-                                  className="h-9 w-full bg-[#00A86B] hover:bg-[#008f5a] text-white font-black shadow-md rounded-lg font-semibold text-xs cursor-pointer transition-colors"
-                                >
-                                  Solicitar Pagamento do Ciclo
-                                </button>
-                              ) : (
-                                <div className="space-y-2">
-                                  <input
-                                    type="text"
-                                    value={energiaSaquePix}
-                                    onChange={(e) => setEnergiaSaquePix(e.target.value)}
-                                    placeholder="Sua chave PIX"
-                                    className="h-9 w-full px-3 bg-black/30 border border-emerald-800/60 rounded-lg text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#00A86B]"
-                                  />
-                                  <div className="flex items-center gap-2">
-                                    <button
-                                      onClick={handleSolicitarSaqueEnergia}
-                                      disabled={energiaSaqueSubmitting || !energiaSaquePix.trim()}
-                                      className="flex-1 h-9 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 rounded-lg font-semibold text-xs cursor-pointer flex items-center justify-center gap-1.5"
-                                    >
-                                      {energiaSaqueSubmitting && <RefreshCw className="w-3 h-3 animate-spin" />}
-                                      Confirmar
-                                    </button>
-                                    <button
-                                      onClick={() => setEnergiaSaqueOpen(false)}
-                                      className="h-9 px-3 border border-emerald-800/60 text-emerald-100/80 rounded-lg font-semibold text-xs cursor-pointer"
-                                    >
-                                      Cancelar
-                                    </button>
-                                  </div>
-                                </div>
-                              )
-                            ) : (
-                              <div className="min-h-9 py-2 px-2 text-center flex items-center justify-center rounded-lg bg-black/25 border border-emerald-900/60 text-emerald-100/70 text-[11px] font-medium">
-                                <Lock className="w-3 h-3 mr-1.5 shrink-0" />
-                                {isJanelaSaqueMensal() && energiaComissaoAcumulada <= 0 && energiaComissaoFutura > 0
-                                  ? `Suas comissões estão acumuladas para o pagamento do dia 25 de ${energiaProximoMesLabel}.`
-                                  : proximoPagamentoEnergiaLabel()}
-                              </div>
-                            )}
-                            {energiaComissaoFutura > 0 && (
-                              <div className="flex items-center justify-between gap-2 rounded-lg bg-sky-500/10 border border-sky-400/30 px-3 py-2">
-                                <span className="text-[10px] text-sky-100/80 leading-tight">
-                                  Acumulado para {energiaProximoMesLabel}<br />
-                                  <span className="text-sky-200/60">vendas após o dia 10</span>
-                                </span>
-                                <span className="font-mono text-sm font-black tabular-nums text-sky-200">{formatCurrencyBRL(energiaComissaoFutura)}</span>
-                              </div>
-                            )}
+                          <div className="rounded-2xl bg-energy-portal-dark text-energy-portal-inverse p-4 space-y-3">
+                            <p className="text-xs font-semibold uppercase">Comissões e Ciclos</p>
+                            <p className="text-2xl font-black tabular-nums">{formatCurrencyBRL(energiaResumoFinanceiro.acumulado)}</p>
+                            <p className="text-xs">Saldo a solicitar • Liberado hoje: {formatCurrencyBRL(energiaResumoFinanceiro.liberado)}</p>
+                            <button onClick={() => setEnergiaFinanceiroOpen(true)} className="w-full rounded-lg bg-energy-portal-action text-energy-portal-inverse p-2 text-sm font-semibold cursor-pointer">Ver Comissões e Ciclos</button>
                           </div>
+                          {energiaFinanceiroOpen && <ComissoesCiclosEnergiaModal leads={energiaLeads} pedidos={solicitacoesComissao} onClose={() => setEnergiaFinanceiroOpen(false)} onSolicitar={handleSolicitarSaqueEnergia} submitting={energiaSaqueSubmitting} />}
+
                         </div>
 
                         {energiaLeads.length === 0 ? (

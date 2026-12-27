@@ -1,5 +1,11 @@
 # Roadmap
 
+- [x] Integrar calendário único dos três ciclos, preservando fechamentos antigos no mensal
+- [x] Criar resumo financeiro flutuante do parceiro e separar liquidação ADM por ciclo
+- [x] Testar calendários, rolagem, bloqueios e saldos (184 testes); conferir janela financeira isolada desktop/celular
+- [ ] Publicar regras Firebase de janelas e vínculo dos saques — ação do usuário no Console; não exercitadas no emulador
+- [ ] Conferir novos fechamentos, solicitação e liquidação com contas reais ADM/parceiro — sem sessão Firebase disponível
+
 - [x] Adicionar Prosfec Energy Academy abaixo de Minha Rede, incorporando o Netlify sob demanda e sem abertura externa
 - [x] Conferir a janela com o site real do Netlify no computador e celular; 170 testes passando e build OK
 - [ ] Conferir o botão no portal com uma sessão real de parceiro — sem sessão Firebase disponível
