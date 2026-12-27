@@ -8,6 +8,7 @@ import { CardSolicitacaoCotacaoEnergia } from "./CardSolicitacaoCotacaoEnergia";
 import { ehSolicitacaoCotacaoSolar } from "../lib/solicitacaoCotacaoSolar";
 import { pendenciasSolicitacaoSolar } from "../lib/validacaoFichaSolar";
 import RaioXIaCard from "./RaioXIaCard";
+import { abrirBuscaCnpjGoogle } from "../lib/janelaLateralGoogle";
 import { calcularRaioXEnergetico } from "../lib/raioXEnergetico";
 import { NIVEIS, classificarPorte, calibrarBusca, filtrarPorNivel, type FiltroNivel, type NivelEmpresa } from "../lib/porteEmpresa";
 import { resumirHorario } from "../lib/raioXEnergetico";
@@ -4046,7 +4047,7 @@ export default function PartnerPortal({
     const cleanCnpj = cnpjInput ? cnpjInput.replace(/\D/g, "") : (place.cnpj ? place.cnpj.replace(/\D/g, "") : "");
 
     // Card do Painel de Oportunidades: consulta somente pelo CNPJ informado pelo lead
-    if (place._origemCard && !place._auto && cleanCnpj.length === 0) {
+    if (place._origemCard && cleanCnpj.length === 0) {
       setCnpjInputModal({ place, inputCnpj: cnpjInput || "", error: "Digite os 14 dígitos do CNPJ informado pelo lead." });
       return;
     }
@@ -9699,12 +9700,11 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                                         </p>
                                         <button
                                           type="button"
-                                          onClick={() => handleFetchCnpj({ ...place, _origemCard: true, _inline: true, _auto: true })}
-                                          disabled={carregando || cnpjEsperaSeg > 0}
+                                          onClick={() => abrirBuscaCnpjGoogle(place.nome || place.nomeEmpresa, place.cidade || huntCity, place.estado || huntState)}
                                           className="w-full px-2.5 py-2 bg-[#0A3D2E] hover:bg-[#00A86B] text-white rounded-lg transition-all font-extrabold text-[10px] flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                                          title="Localiza automaticamente o CNPJ, a razão social e os sócios na Receita Federal."
+                                          title="Abre uma pesquisa pelo nome e localização da empresa para encontrar o CNPJ."
                                         >
-                                          {carregando ? (<><RefreshCw className="w-3 h-3 animate-spin" />Localizando na Receita Federal...</>) : cnpjEsperaSeg > 0 ? (<>⏳ Aguarde {cnpjEsperaTxt}</>) : (<><Search className="w-3 h-3" />Localizar CNPJ &amp; Sócios</>)}
+                                          <Search className="w-3 h-3" />Pesquisar CNPJ
                                         </button>
                                         <p className="text-[9px] text-slate-400 font-semibold text-center">ou digite o CNPJ informado pelo lead</p>
                                         <input

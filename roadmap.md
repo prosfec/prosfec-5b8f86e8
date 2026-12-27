@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Trocar o botão por “Pesquisar CNPJ” e remover a descoberta de CNPJ por IA, preservando Receita e Raio-X
+- [x] Validar pesquisa lateral/nova aba, fallback de bloqueio e verificações do código — 167 testes passando e build OK
+- [ ] Conferir o botão no Painel de Oportunidades com conta de parceiro real — sem sessão Firebase disponível
+
 - [x] Atualizar Usina 121 e suportar adesão, antecipação e recorrência configuráveis em todas as usinas
 - [x] Testar faixas, base comum e compatibilidade do catálogo (158 testes; formulário isolado desktop/celular)
 - [ ] Conferir novo fechamento e gravação com conta ADM real — sem sessão Firebase disponível; antecipação e recorrência permanecem informativas, sem liquidação automática

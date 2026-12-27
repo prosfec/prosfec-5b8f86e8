@@ -590,27 +590,7 @@ export function createExpressApp() {
     return [];
   }
 
-  // Etapa 4 — sugestão por IA (AI Gateway, sem pesquisa na web). Os candidatos
-  // só são aceitos depois de conferidos na Receita Federal por quem chama.
-  async function discoverCnpjWithAiSearch(
-    nomeEmpresa: string,
-    cidade?: string,
-    estado?: string,
-    endereco?: string,
-  ): Promise<string[]> {
-    const { sugerirCnpjsIa } = await import("./cnpjIa.server");
-    const sugeridos = await sugerirCnpjsIa({
-      nome: nomeEmpresa,
-      ...(cidade ? { cidade } : {}),
-      ...(estado ? { estado } : {}),
-      ...(endereco ? { endereco } : {}),
-    });
-    const candidates = Array.from(new Set(extractCnpjDigits(sugeridos.join("\n"))));
-    if (candidates.length > 0) console.log(`[CNPJ Discovery] ${candidates.length} candidato(s) via IA.`);
-    return candidates;
-  }
-
-  // Cadeia de descoberta: dados inline -> site oficial -> busca IA
+  // Cadeia legada sem IA: dados inline -> site oficial -> busca web pública.
   async function discoverCnpjForBusiness(nomeEmpresa: string, cidade?: string, estado?: string, address?: string, website?: string): Promise<string[]> {
     const candidateCnpjs = new Set<string>();
     try {
@@ -628,10 +608,6 @@ export function createExpressApp() {
       (await discoverCnpjFromWebSearch(nomeEmpresa, cidade, estado)).forEach((c) => candidateCnpjs.add(c));
       if (candidateCnpjs.size > 0) return Array.from(candidateCnpjs);
 
-      // 4. Busca assistida por IA (contingência)
-      (await discoverCnpjWithAiSearch(nomeEmpresa, cidade, estado, address)).forEach((c) =>
-        candidateCnpjs.add(c),
-      );
     } catch (err) {
       console.warn("[CNPJ Discovery] Exceção durante a descoberta:", err);
     }
