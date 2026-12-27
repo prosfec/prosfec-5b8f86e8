@@ -19,3 +19,11 @@ export function mensagemLinkAssinatura(cliente: string, assessor: string, link: 
     "Qualquer dúvida durante a assinatura, estou à sua disposição por aqui!",
   ].join("\n");
 }
+
+/**
+ * Coluna do lead solar depois que a Mesa envia um link de assinatura:
+ * só quem está em "Atendimento" avança para "Contrato enviado"; as demais colunas não mudam.
+ */
+export function statusAposLinkAssinatura(statusAtual: unknown, enviouLink: boolean): string | null {
+  return enviouLink && String(statusAtual ?? "") === "atendimento" ? "contrato_enviado" : null;
+}

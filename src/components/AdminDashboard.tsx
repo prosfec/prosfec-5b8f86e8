@@ -11,7 +11,7 @@ import { useCatalogoUsinas } from "../hooks/useCatalogoUsinas";
 import { Trophy } from "lucide-react";
 import { AnexoChamadoBotao } from "./AnexoChamadoBotao";
 import { LinkAssinaturaChat } from "./LinkAssinaturaChat";
-import { normalizarLinkAssinatura } from "../lib/linkAssinatura";
+import { normalizarLinkAssinatura, statusAposLinkAssinatura } from "../lib/linkAssinatura";
 import { FichaCnpjBotao } from "./FichaCnpjBotao";
 import { contaInativa } from "../lib/inatividade";
 import React, { useState, useEffect, useRef } from "react";
@@ -3488,24 +3488,36 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
         novaNota.anexoNome = arquivo.name;
         novaNota.anexoTipo = arquivo.type === "application/pdf" ? "pdf" : "imagem";
       }
+      // Link de assinatura enviado com o lead em Atendimento: avança para Contrato enviado.
+      // A coluna é conferida no banco, dentro da transação, para não mover um lead que outra pessoa já mudou.
+      const notaStatus = { texto: "Link de assinatura enviado. Status atualizado para Contrato enviado.", autor: "Mesa PROSFEC", papel: "adm", data: agora };
+      const leadRef = doc(db, "leads_energia", leadId);
+      const novoStatus = await runTransaction(db, async tx => {
+        const snap = await tx.get(leadRef);
+        if (!snap.exists()) throw new Error("Lead de energia não encontrado.");
+        const destino = statusAposLinkAssinatura(snap.data()?.status, !!linkAssinatura);
+        tx.update(leadRef, {
+          anotacoes: destino ? arrayUnion(novaNota, notaStatus) : arrayUnion(novaNota),
+          atualizadoEm: agora,
+          ultimaMovimentacaoMesaEm: agora,
+          ultimaMovimentacaoMesaTexto: destino ? notaStatus.texto : "Nova anotação da Mesa PROSFEC",
+          vistoPeloAdmEm: agora,
+          ...(destino ? { status: destino } : {})
+        });
+        return destino;
+      });
       const novasNotas = [
         ...(Array.isArray(alvo?.anotacoes) ? alvo.anotacoes : []),
-        novaNota
+        novaNota,
+        ...(novoStatus ? [notaStatus] : [])
       ];
-      await updateDoc(doc(db, "leads_energia", leadId), {
-        anotacoes: arrayUnion(novaNota),
-        atualizadoEm: agora,
-        ultimaMovimentacaoMesaEm: agora,
-        ultimaMovimentacaoMesaTexto: "Nova anotação da Mesa PROSFEC",
-        vistoPeloAdmEm: agora
-      });
       setLeadsEnergia(prev => prev.map((l: any) =>
-        l.id === leadId ? { ...l, anotacoes: novasNotas, atualizadoEm: agora, ultimaMovimentacaoMesaEm: agora, vistoPeloAdmEm: agora } : l
+        l.id === leadId ? { ...l, anotacoes: novasNotas, atualizadoEm: agora, ultimaMovimentacaoMesaEm: agora, vistoPeloAdmEm: agora, ...(novoStatus ? { status: novoStatus, ultimaMovimentacaoMesaTexto: notaStatus.texto } : {}) } : l
       ));
       setEnergiaNotaDraft(prev => ({ ...prev, [leadId]: "" }));
       setEnergiaAnexoDraft(prev => ({ ...prev, [leadId]: null }));
       setEnergiaLinkDraft(prev => ({ ...prev, [leadId]: undefined }));
-      toast.success("Anotação registrada e compartilhada com o parceiro.");
+      toast.success(novoStatus ? "Link enviado e lead movido para Contrato enviado." : "Anotação registrada e compartilhada com o parceiro.");
     } catch (error) {
       console.error("Erro ao registrar anotação de energia:", error);
       toast.error("Não foi possível salvar a anotação.");
