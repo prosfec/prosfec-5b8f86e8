@@ -161,21 +161,18 @@ export default function MinhaRedeEnergia({ parceiroId, parceiro, pedidos }: Prop
         {[
           { icone: Users, rotulo: "Representantes credenciados", valor: String(reps.length) },
           { icone: Zap, rotulo: "Energia compensada pela rede", valor: `${totais.kwh.toLocaleString("pt-BR")} kWh/mês` },
-          { icone: Wallet, rotulo: "Bônus a receber", valor: formatCurrencyBRL(totais.aReceber), extra: totais.pago > 0 ? `Já recebido: ${formatCurrencyBRL(totais.pago)}` : "" },
-        ].map(({ icone: Icone, rotulo, valor, extra }) => (
+        ].map(({ icone: Icone, rotulo, valor }) => (
           <div key={rotulo} className="rounded-2xl border border-slate-200 bg-white p-4">
             <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-wide text-slate-500"><Icone className="w-4 h-4 text-emerald-600" />{rotulo}</div>
             <p className="mt-1 text-xl font-extrabold text-slate-900">{carregando ? "…" : valor}</p>
-            {extra ? <p className="text-[11px] text-slate-500">{extra}</p> : null}
           </div>
         ))}
-      </div>
-
-      <div className="rounded-2xl bg-energy-portal-dark text-energy-portal-inverse p-4 space-y-3">
-        <p className="text-xs font-semibold uppercase">Comissões e Ciclos da Rede</p>
-        <p className="text-2xl font-black tabular-nums">{carregando ? "…" : formatCurrencyBRL(resumoRede.acumulado)}</p>
-        <p className="text-xs">Saldo a solicitar • Liberado hoje: {formatCurrencyBRL(resumoRede.liberado)}</p>
-        <button onClick={() => setFinanceiroAberto(true)} disabled={carregando} className="w-full rounded-lg bg-energy-portal-action text-energy-portal-inverse p-2 text-sm font-semibold cursor-pointer disabled:opacity-60">Ver Comissões e Ciclos da Rede</button>
+        <div className="min-w-0 rounded-2xl border border-energy-portal-line bg-energy-portal-surface p-4">
+          <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-wide text-energy-portal-muted"><Wallet className="w-4 h-4 shrink-0 text-energy-portal-action" />Ciclos e Comissões</div>
+          <p className="mt-1 text-xl font-extrabold tabular-nums text-energy-portal-ink">{carregando ? "…" : formatCurrencyBRL(resumoRede.acumulado)}</p>
+          <p className="text-[11px] text-energy-portal-muted">Saldo a solicitar • Liberado hoje: {formatCurrencyBRL(resumoRede.liberado)}</p>
+          <button onClick={() => setFinanceiroAberto(true)} disabled={carregando} className="mt-2 w-full rounded-lg bg-energy-portal-action text-energy-portal-inverse px-3 py-2 text-xs font-semibold cursor-pointer disabled:opacity-60">Ver Ciclos e Comissões</button>
+        </div>
       </div>
       {financeiroAberto && <ComissoesCiclosEnergiaModal variante="rede" leads={visoesRede} pedidos={pedidos} onClose={() => setFinanceiroAberto(false)} onSolicitar={solicitarSaqueRede} submitting={enviandoSaque} />}
 
