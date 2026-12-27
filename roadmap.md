@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Adicionar Prosfec Energy Academy abaixo de Minha Rede, incorporando o Netlify sob demanda e sem abertura externa
+- [x] Conferir a janela com o site real do Netlify no computador e celular; 170 testes passando e build OK
+- [ ] Conferir o botão no portal com uma sessão real de parceiro — sem sessão Firebase disponível
+
 - [x] Remover o seletor “Nível da Empresa” da busca e classificar as tags de porte só por categoria e palavras-chave (avaliações apenas no Prestador)
 - [ ] Conferir a busca sem seletor e as tags com conta de parceiro real — sem sessão Firebase disponível
 

@@ -2,6 +2,7 @@
 import { DesempenhoAssessorEnergia } from "./DesempenhoAssessorEnergia";
 import LinkIndicacaoEnergia from "./LinkIndicacaoEnergia";
 import MinhaRedeEnergia from "./MinhaRedeEnergia";
+import EnergyAcademyModal from "./EnergyAcademyModal";
 import { LinkAssinaturaChat } from "./LinkAssinaturaChat";
 import { CardPropostasChatEnergia, SolicitarCotacaoEnergia } from "./CardPropostasChatEnergia";
 import { CardSolicitacaoCotacaoEnergia } from "./CardSolicitacaoCotacaoEnergia";
@@ -143,6 +144,7 @@ import {
   ArrowLeft,
   ArrowRight,
   QrCode,
+  GraduationCap,
   Zap
 } from "lucide-react";
 
@@ -945,6 +947,7 @@ export default function PartnerPortal({
 
   const [showLeadRegisterForm, setShowLeadRegisterForm] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showEnergyAcademy, setShowEnergyAcademy] = useState(false);
 
   // Helper function to check if consultant/partner profile is completely filled out
   const isProfileComplete = (partner: Partner | null): boolean => {
@@ -5531,6 +5534,18 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
           <ChevronRight className={`w-4 h-4 text-slate-300 transition-transform ${activeTab === "minha-rede" ? "translate-x-0.5 text-white" : "opacity-0 group-hover:opacity-100"}`} strokeWidth={2} />
         </button>
       )}
+
+      <button
+        type="button"
+        onClick={() => { setShowEnergyAcademy(true); setMobileMenuOpen(false); }}
+        className="soft-nav-item justify-between text-left group"
+      >
+        <span className="flex items-center gap-2.5">
+          <GraduationCap className="w-5 h-5 text-emerald-600 shrink-0" strokeWidth={2} />
+          Prosfec Energy Academy
+        </span>
+        <ChevronRight className="w-4 h-4 text-slate-300 opacity-0 group-hover:opacity-100" strokeWidth={2} />
+      </button>
 
       {!isEnergiaOnly && isFranquiaDigital(currentPartner?.plano) && (
         <button
@@ -11906,6 +11921,10 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
       </main>
 
       {/* Lead Workspace Modal Overlay */}
+      {showEnergyAcademy && currentPartner && (
+        <EnergyAcademyModal onClose={() => setShowEnergyAcademy(false)} />
+      )}
+
       {selectedLeadForWorkspace && currentPartner && (
         <LeadWorkspaceModal
           lead={selectedLeadForWorkspace}
