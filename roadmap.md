@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Remover o seletor “Nível da Empresa” da busca e classificar as tags de porte só por categoria e palavras-chave (avaliações apenas no Prestador)
+- [ ] Conferir a busca sem seletor e as tags com conta de parceiro real — sem sessão Firebase disponível
+
 - [x] Trocar o botão por “Pesquisar CNPJ” e remover a descoberta de CNPJ por IA, preservando Receita e Raio-X
 - [x] Validar pesquisa lateral/nova aba, fallback de bloqueio e verificações do código — 167 testes passando e build OK
 - [ ] Conferir o botão no Painel de Oportunidades com conta de parceiro real — sem sessão Firebase disponível

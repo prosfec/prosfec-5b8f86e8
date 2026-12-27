@@ -87,7 +87,7 @@ export function calcularRaioXEnergetico(p: PlaceEnergiaInput): RaioXEnergetico {
   const industrial = regra.segmento.startsWith("Indústria") || regra.segmento.startsWith("Distribuidora");
   const turno24 = !!p.aberto24h || (horas !== null && horas >= 84);
 
-  // Porte: classificação unificada (nome + categoria + avaliações). Empresas B2B
+  // Porte: classificação unificada com as tags (nome + categoria). Empresas B2B
   // têm poucas avaliações, então o Grande Porte não é rebaixado por isso.
   const porte = nivel === "grande"
     ? (industrial ? "🏭 Grande Porte / Indústria — estrutura pesada com alta demanda contínua" : "🏭 Grande Porte — operação de grande escala e alta demanda")
