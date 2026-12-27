@@ -340,11 +340,36 @@ service cloud.firestore {
         && energiaId in sol.get('detalhes', {}).get('leadIds', []);
     }
 
+    // Bônus de rede (5%): o indicador só marca o próprio bônus como solicitado,
+    // na janela exata do ciclo e junto com o pedido de saque vinculado.
+    function solicitacaoRedeValida(energiaId) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let id = request.resource.data.get('comissaoPatrocinadorSolicitacaoId', '');
+      let sol = getAfter(/databases/$(database)/documents/solicitacoes_comissao/$(id)).data;
+      let ciclo = cicloSolarDoLead();
+      return changed.hasOnly(['comissaoPatrocinadorStatus', 'comissaoPatrocinadorSolicitadaEm', 'comissaoPatrocinadorSolicitacaoId'])
+        && resource.data.get('status', '') == 'concluido'
+        && resource.data.get('comissaoPatrocinadorStatus', 'acumulada') == 'acumulada'
+        && resource.data.get('comissaoPatrocinador', 0) > 0
+        && request.resource.data.get('comissaoPatrocinadorStatus', '') == 'solicitada'
+        && janelaSolar(ciclo)
+        && (resource.data.get('calendarioComissaoVersao', 0) != 1
+          || resource.data.get('pagamentoPrevistoTimestamp', request.time) <= request.time - duration.value(3, 'h'))
+        && sol.get('origem', '') == 'energia_rede'
+        && sol.get('status', '') == 'pendente'
+        && sol.get('partnerId', '') == resource.data.patrocinadorId
+        && sol.get('cicloPagamento', '') == ciclo
+        && sol.get('dataSolicitacao', '') == request.resource.data.get('comissaoPatrocinadorSolicitadaEm', '')
+        && energiaId in sol.get('detalhes', {}).get('leadIds', []);
+    }
+
     function energiaParceiroUpdate(energiaId) {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
       return !changed.hasAny(['comissaoParceiro', 'comissaoParceiroPct', 'cicloPagamento',
           'calendarioComissaoVersao', 'pagamentoPrevistoEm', 'pagamentoPrevistoTimestamp', 'fechadoEm',
-          'comissionamentoSnapshot', 'comissaoPagaEm', 'comissaoPatrocinador', 'comissaoPatrocinadorStatus'])
+          'comissionamentoSnapshot', 'comissaoPagaEm', 'comissaoPatrocinador', 'comissaoPatrocinadorStatus',
+          'comissaoPatrocinadorSolicitadaEm', 'comissaoPatrocinadorSolicitacaoId', 'comissaoPatrocinadorPagaEm',
+          'patrocinadorId', 'patrocinadorNome'])
         && (!changed.hasAny(['status']) || !(request.resource.data.get('status', '') == 'concluido' || resource.data.get('status', '') == 'concluido'))
         && (!changed.hasAny(['comissaoStatus', 'comissaoSolicitadaEm', 'comissaoSolicitacaoId']) || solicitacaoSolarValida(energiaId))
         && !changed.hasAny(['ofertasEnergia'])
@@ -363,10 +388,16 @@ service cloud.firestore {
       allow create: if isStaff() || (isSignedIn()
         && !request.resource.data.keys().hasAny(['ofertasEnergia', 'propostaEnergiaEscolhida',
           'comissaoParceiro', 'comissaoStatus', 'comissaoPagaEm', 'cicloPagamento',
-          'calendarioComissaoVersao', 'pagamentoPrevistoEm', 'pagamentoPrevistoTimestamp']));
+          'calendarioComissaoVersao', 'pagamentoPrevistoEm', 'pagamentoPrevistoTimestamp',
+          'patrocinadorId', 'patrocinadorNome', 'comissaoPatrocinador', 'comissaoPatrocinadorStatus',
+          'comissaoPatrocinadorSolicitadaEm', 'comissaoPatrocinadorSolicitacaoId', 'comissaoPatrocinadorPagaEm']));
       allow update: if isStaff()
                     || (isSignedIn() && resource != null && partnerDocBelongsToMe(resource.data.parceiroId)
-                        && energiaParceiroUpdate(energiaId));
+                        && energiaParceiroUpdate(energiaId))
+                    || (isSignedIn() && resource != null
+                        && resource.data.get('patrocinadorId', '') != ''
+                        && partnerDocBelongsToMe(resource.data.patrocinadorId)
+                        && solicitacaoRedeValida(energiaId));
       allow delete: if isStaff();
     }
 
@@ -442,7 +473,7 @@ service cloud.firestore {
       allow read:   if isSignedIn();
       allow create: if isSignedIn()
                     && request.resource.data.status in ["pendente", "Pendente", "em_analise"]
-                    && (request.resource.data.get('origem', '') != 'energia_solar' || (
+                    && (!(request.resource.data.get('origem', '') in ['energia_solar', 'energia_rede']) || (
                       partnerDocBelongsToMe(request.resource.data.get('partnerId', ''))
                       && janelaSolar(request.resource.data.get('cicloPagamento', ''))
                       && request.resource.data.get('valor', 0) > 0

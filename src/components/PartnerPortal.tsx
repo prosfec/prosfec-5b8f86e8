@@ -1680,8 +1680,8 @@ export default function PartnerPortal({
   })();
 
   // Origem de uma solicitação antiga (sem campo) = serviços (comportamento anterior)
-  const getSolicitacaoOrigem = (s: any): "vendas" | "servicos" | "energia_solar" =>
-    s?.origem === "vendas" ? "vendas" : s?.origem === "energia_solar" ? "energia_solar" : "servicos";
+  const getSolicitacaoOrigem = (s: any): "vendas" | "servicos" | "energia_solar" | "energia_rede" =>
+    s?.origem === "vendas" ? "vendas" : s?.origem === "energia_solar" ? "energia_solar" : s?.origem === "energia_rede" ? "energia_rede" : "servicos";
 
   const somaSaques = (origem: "vendas" | "servicos", status: string) =>
     (solicitacoesComissao || [])
@@ -7588,7 +7588,7 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                                             ? "pf-badge-info"
                                             : "pf-badge-success"
                                         }`}>
-                                          {getSolicitacaoOrigem(sol) === "vendas" ? "Vendas" : "Serviços P6"}
+                                          {getSolicitacaoOrigem(sol) === "vendas" ? "Vendas" : getSolicitacaoOrigem(sol) === "energia_solar" ? "Energia Solar" : getSolicitacaoOrigem(sol) === "energia_rede" ? "Bônus de Rede" : "Serviços P6"}
                                         </span>
                                       </td>
                                       <td className="py-2.5 px-3 font-mono text-xs text-slate-600 truncate max-w-[140px]" title={sol.chavePix}>
@@ -9916,7 +9916,7 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
 
               {activeTab === "minha-rede" && podeVerMinhaRede && currentPartner?.id && (
                 <motion.div key="minha-rede-tab" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
-                  <MinhaRedeEnergia parceiroId={currentPartner.id} />
+                  <MinhaRedeEnergia parceiroId={currentPartner.id} parceiro={{ nome: currentPartner.nome || "", email: currentPartner.email || "", whatsapp: (currentPartner as any).whatsapp || "", plano: currentPartner.plano || "" }} pedidos={solicitacoesComissao} />
                 </motion.div>
               )}
 

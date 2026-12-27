@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cicloDoLead, primeiroPagamento, dataPagamentoAtual, liberadoHoje, liquidavelPelaMesa, resumoComissoes } from "./calendarioComissaoEnergia";
+import { cicloDoLead, primeiroPagamento, dataPagamentoAtual, liberadoHoje, liquidavelPelaMesa, resumoComissoes, visaoComissao, tipoDaOrigem, CAMPOS_COMISSAO } from "./calendarioComissaoEnergia";
 const d = (s: string) => new Date(`${s}T12:00:00-03:00`);
 const lead = (cicloPagamento: "semanal" | "quinzenal" | "mensal_25", fechado: string) => ({ status: "concluido", comissaoParceiro: 100, calendarioComissaoVersao: 1, cicloPagamento, fechadoEm: d(fechado).toISOString(), pagamentoPrevistoEm: primeiroPagamento(cicloPagamento, d(fechado)).toISOString() });
 describe("calendário financeiro solar", () => {
@@ -49,6 +49,31 @@ describe("calendário financeiro solar", () => {
   });
   it("contrato sem data válida não libera saque automaticamente", () => {
     expect(liberadoHoje({ status: "concluido", comissaoParceiro: 100 }, d("2027-01-25"))).toBe(false);
+  });
+  it("bônus de rede usa o mesmo calendário, independente da comissão do vendedor", () => {
+    const contrato = { ...lead("semanal", "2027-01-04"), comissaoStatus: "paga", comissaoPatrocinador: 5 };
+    const rede = visaoComissao(contrato, "rede");
+    expect(liberadoHoje(rede, d("2027-01-15"))).toBe(true);
+    expect(liberadoHoje(rede, d("2027-01-16"))).toBe(false);
+    expect(liberadoHoje(rede, d("2027-01-22"))).toBe(true);
+    expect(liberadoHoje(visaoComissao(contrato, "vendas"), d("2027-01-15"))).toBe(false);
+    expect(liberadoHoje(visaoComissao({ ...contrato, comissaoStatus: "acumulada", comissaoPatrocinadorStatus: "solicitada" }, "rede"), d("2027-01-15"))).toBe(false);
+    expect(liquidavelPelaMesa(visaoComissao({ ...contrato, comissaoPatrocinadorStatus: "paga" }, "rede"), d("2027-01-15"))).toBe(false);
+  });
+  it("resumo da rede soma só os 5% e ignora contratos sem bônus", () => {
+    const base = { ...lead("quinzenal", "2027-01-15"), comissaoParceiro: 100 };
+    const lista = [{ ...base, comissaoPatrocinador: 4.75 }, { ...base, comissaoPatrocinador: 10, comissaoPatrocinadorStatus: "paga" }, { ...base, comissaoPatrocinador: 0 }, { ...base }];
+    expect(resumoComissoes(lista.map(l => visaoComissao(l, "rede")), d("2027-01-20"))).toEqual({ total: 14.75, recebido: 10, solicitado: 0, liberado: 4.75, aguardando: 0, acumulado: 4.75 });
+  });
+  it("bônus de contrato antigo fica no mensal e pedidos de rede têm origem própria", () => {
+    const antigo = visaoComissao({ status: "concluido", cicloPagamento: "semanal", fechadoEm: d("2027-01-05").toISOString(), comissaoPatrocinador: 5 }, "rede");
+    expect(cicloDoLead(antigo)).toBe("mensal_25");
+    expect(liberadoHoje(antigo, d("2027-01-15"))).toBe(false);
+    expect(liberadoHoje(antigo, d("2027-01-25"))).toBe(true);
+    expect(tipoDaOrigem("energia_rede")).toBe("rede");
+    expect(tipoDaOrigem("energia_solar")).toBe("vendas");
+    expect(tipoDaOrigem("vendas")).toBeNull();
+    expect(CAMPOS_COMISSAO.rede.origem).not.toBe(CAMPOS_COMISSAO.vendas.origem);
   });
   it("considera o dia de Brasília na virada UTC", () => {
     expect(liberadoHoje(lead("quinzenal", "2027-01-15"), new Date("2027-01-21T01:00:00Z"))).toBe(true);

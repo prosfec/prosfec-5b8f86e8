@@ -10,6 +10,25 @@ export interface LeadComissaoSolar {
   pagamentoPrevistoEm?: string; fechadoEm?: unknown; atualizadoEm?: unknown;
   dataCriacao?: unknown; criadoEm?: unknown;
 }
+// Venda própria e bônus de rede (5%) vivem no mesmo contrato, com campos e pedidos de saque separados.
+export type TipoComissaoSolar = "vendas" | "rede";
+export const CAMPOS_COMISSAO = {
+  vendas: { dono: "parceiroId", valor: "comissaoParceiro", status: "comissaoStatus", solicitadaEm: "comissaoSolicitadaEm", solicitacaoId: "comissaoSolicitacaoId", pagaEm: "comissaoPagaEm", origem: "energia_solar" },
+  rede: { dono: "patrocinadorId", valor: "comissaoPatrocinador", status: "comissaoPatrocinadorStatus", solicitadaEm: "comissaoPatrocinadorSolicitadaEm", solicitacaoId: "comissaoPatrocinadorSolicitacaoId", pagaEm: "comissaoPatrocinadorPagaEm", origem: "energia_rede" },
+} as const;
+export function tipoDaOrigem(origem: unknown): TipoComissaoSolar | null {
+  return origem === "energia_solar" ? "vendas" : origem === "energia_rede" ? "rede" : null;
+}
+// Reaproveita o mesmo calendário: troca só o valor e o status lidos do contrato.
+export function visaoComissao(lead: Record<string, unknown>, tipo: TipoComissaoSolar): LeadComissaoSolar {
+  if (tipo === "vendas") return lead as LeadComissaoSolar;
+  const status = lead["comissaoPatrocinadorStatus"];
+  return {
+    ...(lead as LeadComissaoSolar),
+    comissaoParceiro: Number(lead["comissaoPatrocinador"]) || 0,
+    comissaoStatus: typeof status === "string" && status ? status : "acumulada",
+  };
+}
 // Datas civis sempre em Brasília, independentemente do dispositivo do parceiro.
 export function diaBrasilia(data: Date): Date {
   const partes = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(data);

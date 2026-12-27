@@ -7,10 +7,14 @@ import { CICLOS_SOLARES, NOMES_CICLOS, cicloDoLead, dataPagamentoAtual, formatar
 
 type Pedido = { id: string; origem?: string; cicloPagamento?: string; valor: number; status: string; dataSolicitacao: string; dataPagamento?: string };
 const dinheiro = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-export default function ComissoesCiclosEnergiaModal({ leads, pedidos, onClose, onSolicitar, submitting, hoje = new Date() }: {
+export default function ComissoesCiclosEnergiaModal({ leads, pedidos, onClose, onSolicitar, submitting, hoje = new Date(), variante = "vendas" }: {
   leads: LeadComissaoSolar[]; pedidos: Pedido[]; onClose: () => void;
-  onSolicitar: (ciclo: CicloSolar, pix: string) => Promise<boolean>; submitting: boolean; hoje?: Date;
+  onSolicitar: (ciclo: CicloSolar, pix: string) => Promise<boolean>; submitting: boolean; hoje?: Date; variante?: "vendas" | "rede";
 }) {
+  const rede = variante === "rede";
+  const titulo = rede ? "Comissões e Ciclos da Rede — Bônus de 5%" : "Comissões e Ciclos — Prosfec Energy";
+  const origem = rede ? "energia_rede" : "energia_solar";
+  const historico = pedidos.filter(p => p.origem === origem);
   const [selecionado, setSelecionado] = useState<CicloSolar | null>(null);
   const [pix, setPix] = useState("");
   const resumo = resumoComissoes(leads, hoje);
@@ -18,12 +22,12 @@ export default function ComissoesCiclosEnergiaModal({ leads, pedidos, onClose, o
     <DialogPortal><DialogOverlay className="z-[100]" />
       <DialogPrimitive.Content aria-describedby={undefined} className="fixed left-1/2 top-1/2 z-[101] flex max-h-[92dvh] w-[94vw] max-w-4xl -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-energy-portal-line bg-energy-portal-surface text-energy-portal-ink shadow-xl">
         <header className="flex items-center justify-between gap-3 border-b border-energy-portal-line p-4">
-          <DialogTitle>Comissões e Ciclos — Prosfec Energy</DialogTitle>
-          <Button variant="ghost" size="icon" aria-label="Fechar Comissões e Ciclos" disabled={submitting} onClick={onClose}><X className="size-5" /></Button>
+          <DialogTitle>{titulo}</DialogTitle>
+          <Button variant="ghost" size="icon" aria-label={rede ? "Fechar Comissões e Ciclos da Rede" : "Fechar Comissões e Ciclos"} disabled={submitting} onClick={onClose}><X className="size-5" /></Button>
         </header>
         <div className="overflow-y-auto p-4 space-y-5">
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {[["Total de comissões", resumo.total], ["Já recebido", resumo.recebido], ["Em solicitação", resumo.solicitado], ["Liberado hoje", resumo.liberado], ["Próximas datas", resumo.aguardando], ["Saldo a solicitar", resumo.acumulado]].map(([nome, valor]) => <div key={nome} className="rounded-xl bg-energy-portal-soft p-3 min-w-0"><p className="text-xs text-energy-portal-muted">{nome}</p><p className="font-bold tabular-nums break-words">{dinheiro(Number(valor))}</p></div>)}
+            {[[rede ? "Total de bônus gerado" : "Total de comissões", resumo.total], ["Já recebido", resumo.recebido], ["Em solicitação", resumo.solicitado], ["Liberado hoje", resumo.liberado], ["Próximas datas", resumo.aguardando], ["Saldo a solicitar", resumo.acumulado]].map(([nome, valor]) => <div key={nome} className="rounded-xl bg-energy-portal-soft p-3 min-w-0"><p className="text-xs text-energy-portal-muted">{nome}</p><p className="font-bold tabular-nums break-words">{dinheiro(Number(valor))}</p></div>)}
           </div>
           {CICLOS_SOLARES.map(ciclo => {
             const lista = leads.filter(l => l.status === "concluido" && cicloDoLead(l) === ciclo && Number(l.comissaoParceiro) > 0);
@@ -44,8 +48,8 @@ export default function ComissoesCiclosEnergiaModal({ leads, pedidos, onClose, o
               <details><summary className="cursor-pointer text-sm">Contratos do ciclo ({lista.length})</summary><div className="space-y-2 mt-2">{lista.map(l => <div key={l.id} className="rounded-lg bg-energy-portal-soft p-2 text-xs"><p className="font-semibold break-words">{l.nomeEmpresa || "Contrato"} — {dinheiro(Number(l.comissaoParceiro))}</p><p>{l.comissaoStatus === "paga" ? "Pago" : l.comissaoStatus === "solicitada" ? "Saque solicitado" : liberadoHoje(l, hoje) ? "Liberado hoje" : `Aguardando ${dataPagamentoAtual(l, hoje) ? formatarDiaPagamento(dataPagamentoAtual(l, hoje)!) : "conferência da Mesa"}`}</p></div>)}</div></details>
             </section>;
           })}
-          <p className="text-xs text-energy-portal-muted">Saques somente na data exata. Sem solicitação, o saldo passa à próxima janela do mesmo ciclo. A Mesa mantém a liquidação manual.</p>
-          <section><h3 className="font-bold mb-2">Histórico de saques</h3>{pedidos.filter(p => p.origem === "energia_solar").length === 0 ? <p className="text-sm text-energy-portal-muted">Nenhum saque solar solicitado.</p> : pedidos.filter(p => p.origem === "energia_solar").map(p => <div key={p.id} className="border-b border-energy-portal-line py-2 text-sm"><p>{NOMES_CICLOS[p.cicloPagamento as CicloSolar] || "Mensal"} — {dinheiro(p.valor)} — {p.status === "pago" ? "Pago" : p.status === "recusado" ? "Recusado" : "Pendente"}</p><p className="text-xs text-energy-portal-muted">Solicitado: {new Date(p.dataSolicitacao).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}{p.dataPagamento && ` • Pago: ${new Date(p.dataPagamento).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}`}</p></div>)}</section>
+          <p className="text-xs text-energy-portal-muted">{rede ? "Aqui entram somente os bônus de 5% dos contratos fechados pelos seus representantes diretos. " : ""}Saques somente na data exata. Sem solicitação, o saldo passa à próxima janela do mesmo ciclo. A Mesa mantém a liquidação manual.</p>
+          <section><h3 className="font-bold mb-2">{rede ? "Histórico de saques da rede" : "Histórico de saques"}</h3>{historico.length === 0 ? <p className="text-sm text-energy-portal-muted">{rede ? "Nenhum saque de bônus de rede solicitado." : "Nenhum saque solar solicitado."}</p> : historico.map(p => <div key={p.id} className="border-b border-energy-portal-line py-2 text-sm"><p>{NOMES_CICLOS[p.cicloPagamento as CicloSolar] || "Mensal"} — {dinheiro(p.valor)} — {p.status === "pago" ? "Pago" : p.status === "recusado" ? "Recusado" : "Pendente"}</p><p className="text-xs text-energy-portal-muted">Solicitado: {new Date(p.dataSolicitacao).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}{p.dataPagamento && ` • Pago: ${new Date(p.dataPagamento).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}`}</p></div>)}</section>
         </div>
       </DialogPrimitive.Content>
     </DialogPortal>

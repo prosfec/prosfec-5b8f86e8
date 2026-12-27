@@ -1,12 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, doc, getDocs, query, runTransaction, where } from "firebase/firestore";
 import { Copy, MessageCircle, Network, Users, Zap, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { db } from "../firebase";
 import { formatCurrencyBRL } from "../utils";
 import { isRepresentanteComercial } from "./ContratoParceriaComercialEnergia";
+import ComissoesCiclosEnergiaModal from "./ComissoesCiclosEnergiaModal";
+import { NOMES_CICLOS, cicloDoLead, liberadoHoje, resumoComissoes, visaoComissao, type CicloSolar } from "../lib/calendarioComissaoEnergia";
 
-interface Props { parceiroId: string }
+type PedidoSaque = { id: string; origem?: string; cicloPagamento?: string; valor: number; status: string; dataSolicitacao: string; dataPagamento?: string };
+interface Props {
+  parceiroId: string;
+  parceiro: { nome?: string; email?: string; whatsapp?: string; plano?: string };
+  pedidos: PedidoSaque[];
+}
+type LeadRede = Record<string, unknown> & { id: string };
 
 interface Representante { id: string; nome: string; whatsapp: string; dataCriacao: string }
 interface BonusLead {
@@ -16,9 +24,11 @@ interface BonusLead {
 
 const dataBR = (iso: string) => { const d = new Date(iso); return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("pt-BR"); };
 
-export default function MinhaRedeEnergia({ parceiroId }: Props) {
+export default function MinhaRedeEnergia({ parceiroId, parceiro, pedidos }: Props) {
   const [reps, setReps] = useState<Representante[]>([]);
-  const [bonus, setBonus] = useState<BonusLead[]>([]);
+  const [leadsRede, setLeadsRede] = useState<LeadRede[]>([]);
+  const [financeiroAberto, setFinanceiroAberto] = useState(false);
+  const [enviandoSaque, setEnviandoSaque] = useState(false);
   const [carregando, setCarregando] = useState(true);
   const [link, setLink] = useState("");
 
@@ -37,17 +47,7 @@ export default function MinhaRedeEnergia({ parceiroId }: Props) {
           .map(d => ({ ...(d.data() as Record<string, unknown>), id: d.id }) as Record<string, unknown> & { id: string })
           .filter(p => isRepresentanteComercial(String(p["plano"] || "")))
           .map(p => ({ id: p.id, nome: String(p["nome"] || "—"), whatsapp: String(p["whatsapp"] || ""), dataCriacao: String(p["dataCriacao"] || "") })));
-        setBonus(snapLeads.docs.map(d => {
-          const l = d.data() as Record<string, unknown>;
-          const empresas = Array.isArray(l["empresasFechamento"]) ? (l["empresasFechamento"] as string[]).join(" + ") : "";
-          return {
-            id: d.id, parceiroId: String(l["parceiroId"] || ""), parceiroNome: String(l["parceiroNome"] || "—"),
-            cliente: String(l["nomeEmpresa"] || (l["ficha"] as Record<string, unknown> | undefined)?.["nomeCompleto"] || "—"),
-            usina: String(l["usinaFechamento"] || empresas || "—"), kwh: Number(l["consumoKwhMes"]) || 0,
-            bonus: Number(l["comissaoPatrocinador"]) || 0, status: String(l["comissaoPatrocinadorStatus"] || "acumulada"),
-            data: String(l["fechadoEm"] || ""),
-          };
-        }).filter(b => b.bonus > 0).sort((a, b) => b.data.localeCompare(a.data)));
+        setLeadsRede(snapLeads.docs.map(d => ({ ...(d.data() as Record<string, unknown>), id: d.id })));
       } catch (e) {
         console.error("Erro ao carregar Minha Rede:", e);
         toast.error("Não foi possível carregar sua rede agora.");
@@ -55,6 +55,79 @@ export default function MinhaRedeEnergia({ parceiroId }: Props) {
     })();
     return () => { ativo = false; };
   }, [parceiroId]);
+
+  const bonus = useMemo<BonusLead[]>(() => leadsRede.map(l => {
+    const empresas = Array.isArray(l["empresasFechamento"]) ? (l["empresasFechamento"] as string[]).join(" + ") : "";
+    return {
+      id: l.id, parceiroId: String(l["parceiroId"] || ""), parceiroNome: String(l["parceiroNome"] || "—"),
+      cliente: String(l["nomeEmpresa"] || (l["ficha"] as Record<string, unknown> | undefined)?.["nomeCompleto"] || "—"),
+      usina: String(l["usinaFechamento"] || empresas || "—"), kwh: Number(l["consumoKwhMes"]) || 0,
+      bonus: Number(l["comissaoPatrocinador"]) || 0, status: String(l["comissaoPatrocinadorStatus"] || "acumulada"),
+      data: String(l["fechadoEm"] || ""),
+    };
+  }).filter(b => b.bonus > 0).sort((a, b) => b.data.localeCompare(a.data)), [leadsRede]);
+
+  // Mesma leitura de ciclos das vendas próprias, olhando somente o bônus de 5% deste indicador.
+  const visoesRede = useMemo(() => leadsRede
+    .filter(l => l["patrocinadorId"] === parceiroId && Number(l["comissaoPatrocinador"]) > 0)
+    .map(l => {
+      const cliente = String(l["nomeEmpresa"] || (l["ficha"] as Record<string, unknown> | undefined)?.["nomeCompleto"] || "Contrato");
+      return { ...visaoComissao(l, "rede"), id: l.id, nomeEmpresa: `${cliente} • ${String(l["parceiroNome"] || "Representante")}` };
+    }), [leadsRede, parceiroId]);
+  const resumoRede = resumoComissoes(visoesRede);
+
+  const solicitarSaqueRede = async (ciclo: CicloSolar, chavePix: string) => {
+    if (enviandoSaque) return false;
+    const elegiveis = visoesRede.filter(l => cicloDoLead(l) === ciclo && liberadoHoje(l));
+    if (!elegiveis.length) { toast.error("Não há bônus de rede liberado para este ciclo hoje."); return false; }
+    if (!chavePix.trim()) { toast.error("Informe a sua chave PIX."); return false; }
+    setEnviandoSaque(true);
+    try {
+      const agora = new Date().toISOString();
+      const saqueRef = doc(collection(db, "solicitacoes_comissao"));
+      const valor = await runTransaction(db, async tx => {
+        const snaps = await Promise.all(elegiveis.map(l => tx.get(doc(db, "leads_energia", l.id))));
+        const centavos = snaps.reduce((soma, snap) => {
+          const atual = snap.data();
+          const visao = atual ? visaoComissao(atual, "rede") : null;
+          if (!atual || !visao || atual["patrocinadorId"] !== parceiroId || cicloDoLead(visao) !== ciclo || !liberadoHoje(visao)) {
+            throw new Error("Um bônus mudou. Atualize a página antes de solicitar novamente.");
+          }
+          return soma + Math.round(Number(atual["comissaoPatrocinador"]) * 100);
+        }, 0);
+        if (!snaps.length || centavos <= 0) throw new Error("Não há bônus de rede disponível para solicitação.");
+        tx.set(saqueRef, {
+          partnerId: parceiroId,
+          partnerNome: parceiro.nome || "Parceiro",
+          partnerEmail: parceiro.email || "",
+          partnerWhatsapp: parceiro.whatsapp || "",
+          partnerPlano: parceiro.plano || "",
+          chavePix: chavePix.trim(),
+          cicloPagamento: ciclo,
+          valor: centavos / 100,
+          status: "pendente",
+          origem: "energia_rede",
+          origemLabel: `Bônus de Rede (5%) — ${NOMES_CICLOS[ciclo]}`,
+          dataSolicitacao: agora,
+          detalhes: {
+            quantidadeContratos: snaps.length,
+            leadsEnvolvidos: elegiveis.map(l => l.nomeEmpresa),
+            leadIds: snaps.map(snap => snap.id),
+          },
+        });
+        for (const snap of snaps) tx.update(snap.ref, { comissaoPatrocinadorStatus: "solicitada", comissaoPatrocinadorSolicitadaEm: agora, comissaoPatrocinadorSolicitacaoId: saqueRef.id });
+        return centavos / 100;
+      });
+      const ids = new Set(elegiveis.map(l => l.id));
+      setLeadsRede(prev => prev.map(l => ids.has(l.id) ? { ...l, comissaoPatrocinadorStatus: "solicitada", comissaoPatrocinadorSolicitadaEm: agora, comissaoPatrocinadorSolicitacaoId: saqueRef.id } : l));
+      toast.success(`Solicitação de saque de ${formatCurrencyBRL(valor)} enviada.`);
+      return true;
+    } catch (e) {
+      console.error("Erro ao solicitar saque do bônus de rede:", e);
+      toast.error(e instanceof Error && !/permission/i.test(e.message) ? e.message : "Não foi possível registrar a solicitação de saque.");
+      return false;
+    } finally { setEnviandoSaque(false); }
+  };
 
   const totais = useMemo(() => ({
     kwh: bonus.reduce((a, b) => a + b.kwh, 0),
@@ -98,6 +171,14 @@ export default function MinhaRedeEnergia({ parceiroId }: Props) {
         ))}
       </div>
 
+      <div className="rounded-2xl bg-energy-portal-dark text-energy-portal-inverse p-4 space-y-3">
+        <p className="text-xs font-semibold uppercase">Comissões e Ciclos da Rede</p>
+        <p className="text-2xl font-black tabular-nums">{carregando ? "…" : formatCurrencyBRL(resumoRede.acumulado)}</p>
+        <p className="text-xs">Saldo a solicitar • Liberado hoje: {formatCurrencyBRL(resumoRede.liberado)}</p>
+        <button onClick={() => setFinanceiroAberto(true)} disabled={carregando} className="w-full rounded-lg bg-energy-portal-action text-energy-portal-inverse p-2 text-sm font-semibold cursor-pointer disabled:opacity-60">Ver Comissões e Ciclos da Rede</button>
+      </div>
+      {financeiroAberto && <ComissoesCiclosEnergiaModal variante="rede" leads={visoesRede} pedidos={pedidos} onClose={() => setFinanceiroAberto(false)} onSolicitar={solicitarSaqueRede} submitting={enviandoSaque} />}
+
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
         <h3 className="text-sm font-extrabold text-slate-900 mb-3">Representantes diretos</h3>
         {carregando ? <p className="text-xs text-slate-500">Carregando…</p> : reps.length === 0 ? (
@@ -139,7 +220,7 @@ export default function MinhaRedeEnergia({ parceiroId }: Props) {
                     <td className="pr-3">{b.usina}</td>
                     <td className="pr-3">{b.kwh.toLocaleString("pt-BR")}</td>
                     <td className="pr-3 font-bold text-emerald-700">{formatCurrencyBRL(b.bonus)}</td>
-                    <td><span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${b.status === "paga" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>{b.status === "paga" ? "Pago" : "Acumulado"}</span></td>
+                    <td><span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${b.status === "paga" ? "bg-emerald-100 text-emerald-700" : b.status === "solicitada" ? "bg-sky-100 text-sky-700" : "bg-amber-100 text-amber-700"}`}>{b.status === "paga" ? "Pago" : b.status === "solicitada" ? "Saque solicitado" : "Acumulado"}</span></td>
                   </tr>
                 ))}
               </tbody>

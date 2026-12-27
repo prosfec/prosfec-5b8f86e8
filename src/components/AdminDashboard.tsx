@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { Timestamp } from "firebase/firestore";
-import { CICLOS_SOLARES, NOMES_CICLOS, cicloDoLead, primeiroPagamento, liquidavelPelaMesa, proximaJanela, formatarDiaPagamento, type CicloSolar } from "../lib/calendarioComissaoEnergia";
+import { CICLOS_SOLARES, NOMES_CICLOS, cicloDoLead, primeiroPagamento, liquidavelPelaMesa, proximaJanela, formatarDiaPagamento, visaoComissao, tipoDaOrigem, CAMPOS_COMISSAO, type CicloSolar, type TipoComissaoSolar } from "../lib/calendarioComissaoEnergia";
 import { RankingEquipeEnergia } from "./RankingEquipeEnergia";
 import ModalCriarSimulacaoEnergia from "./ModalCriarSimulacaoEnergia";
 import { CardPropostasChatEnergia } from "./CardPropostasChatEnergia";
@@ -1358,7 +1358,8 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
     const ids = (sol as any).detalhes?.leadIds;
     if (Array.isArray(ids) && ids.length) return ids;
     if (!sol.dataSolicitacao) throw new Error("Saque solar sem contratos vinculados. Confira o histórico antes de pagar.");
-    const snap = await getDocs(query(collection(db, "leads_energia"), where("comissaoSolicitadaEm", "==", sol.dataSolicitacao)));
+    const campoSolicitacao = CAMPOS_COMISSAO[tipoDaOrigem((sol as any).origem) || "vendas"].solicitadaEm;
+    const snap = await getDocs(query(collection(db, "leads_energia"), where(campoSolicitacao, "==", sol.dataSolicitacao)));
     if (snap.empty) throw new Error("Nenhum contrato encontrado para este saque. Confira o histórico antes de pagar.");
     return snap.docs.map(d => d.id);
   };
@@ -1366,20 +1367,24 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
   const liquidarSaqueEnergia = async (sol: SolicitacaoComissao, desfecho: "pago" | "recusado", comprovante?: string) => {
     const ids = await energiaIdsDoSaque(sol);
     if (new Set(ids).size !== ids.length) throw new Error("Saque com contratos repetidos. Confira antes de continuar.");
+    const origemSaque = (sol as any).origem;
+    const tipo = tipoDaOrigem(origemSaque);
+    if (!tipo) throw new Error("Origem do saque não reconhecida. Atualize o painel.");
+    const c = CAMPOS_COMISSAO[tipo];
     const now = new Date().toISOString();
     await runTransaction(db, async tx => {
       const saqueRef = doc(db, "solicitacoes_comissao", sol.id);
       const saqueSnap = await tx.get(saqueRef);
-      if (!saqueSnap.exists() || saqueSnap.data().status !== "pendente") throw new Error("Este saque já foi processado. Atualize o painel.");
+      if (!saqueSnap.exists() || saqueSnap.data().status !== "pendente" || saqueSnap.data().origem !== origemSaque) throw new Error("Este saque já foi processado. Atualize o painel.");
       const idsAtuais = saqueSnap.data().detalhes?.leadIds;
       if (Array.isArray(idsAtuais) && JSON.stringify(idsAtuais) !== JSON.stringify(ids)) throw new Error("Os contratos vinculados ao saque mudaram. Atualize o painel.");
       const leadSnaps = await Promise.all(ids.map(id => tx.get(doc(db, "leads_energia", id))));
       const total = leadSnaps.reduce((sum, snap) => {
         const lead = snap.data();
-        if (!lead || lead.parceiroId !== sol.partnerId || lead.status !== "concluido" || lead.comissaoStatus !== "solicitada" || lead.comissaoSolicitadaEm !== saqueSnap.data()?.dataSolicitacao || cicloDoLead(lead) !== (saqueSnap.data().cicloPagamento || "mensal_25")) {
+        if (!lead || lead[c.dono] !== sol.partnerId || lead.status !== "concluido" || lead[c.status] !== "solicitada" || lead[c.solicitadaEm] !== saqueSnap.data()?.dataSolicitacao || cicloDoLead(lead) !== (saqueSnap.data().cicloPagamento || "mensal_25")) {
           throw new Error("Os contratos deste saque mudaram. Confira os valores antes de continuar.");
         }
-        return sum + Math.round(Number(lead.comissaoParceiro || 0) * 100);
+        return sum + Math.round(Number(lead[c.valor] || 0) * 100);
       }, 0);
       if (total !== Math.round(Number(saqueSnap.data().valor) * 100)) throw new Error("O valor do saque não corresponde aos contratos. Confira antes de pagar.");
       tx.update(saqueRef, desfecho === "pago"
@@ -1387,8 +1392,8 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
         : { status: "recusado", observacoes: comprovante || "Solicitação recusada pela administração", dataAtualizacao: now });
       for (const snap of leadSnaps) {
         tx.update(snap.ref, desfecho === "pago"
-          ? { comissaoStatus: "paga", comissaoPagaEm: now }
-          : { comissaoStatus: "acumulada", comissaoSolicitadaEm: null });
+          ? { [c.status]: "paga", [c.pagaEm]: now }
+          : { [c.status]: "acumulada", [c.solicitadaEm]: null });
       }
     });
   };
@@ -1410,7 +1415,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
       const comprovanteText = comissaoReceiptText[solicitacao.id]?.trim() || "Comprovante Pix processado via Administração PROSFEC";
       const now = new Date().toISOString();
 
-      if ((solicitacao as any).origem === "energia_solar") {
+      if (tipoDaOrigem((solicitacao as any).origem)) {
         await liquidarSaqueEnergia(solicitacao, "pago", comprovanteText);
       } else {
         await updateDoc(docRef, {
@@ -1460,7 +1465,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
     try {
       const docRef = doc(db, "solicitacoes_comissao", id);
       const solRef = (comissoes || []).find((s: any) => s.id === id);
-      if ((solRef as any)?.origem === "energia_solar") {
+      if (solRef && tipoDaOrigem((solRef as any).origem)) {
         await liquidarSaqueEnergia(solRef, "recusado", motivo.trim());
       } else {
         await updateDoc(docRef, {
@@ -3265,15 +3270,24 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
   };
 
   const handleMarcarBonusRedePago = async (lead: any) => {
+    if (userRole === "contador") { toast.error("Somente a administração pode liquidar comissões."); return; }
+    if (lead.comissaoPatrocinadorStatus === "solicitada") { toast.error("Este bônus está em um pedido de saque. Pague ou recuse pelo pedido em Comissões."); return; }
     if (!window.confirm(`Confirmar pagamento do bônus de rede de ${formatCurrencyBRL(Number(lead.comissaoPatrocinador) || 0)} para ${lead.patrocinadorNome || "o indicador"}?`)) return;
     const agora = new Date().toISOString();
     try {
-      await updateDoc(doc(db, "leads_energia", lead.id), { comissaoPatrocinadorStatus: "paga", comissaoPatrocinadorPagaEm: agora });
+      // Relê o contrato: o indicador pode ter solicitado o saque enquanto a Mesa conferia.
+      await runTransaction(db, async tx => {
+        const ref = doc(db, "leads_energia", lead.id);
+        const atual = (await tx.get(ref)).data();
+        if (!atual || atual.status !== "concluido" || Number(atual.comissaoPatrocinador) <= 0) throw new Error("O bônus deste contrato mudou. Atualize o painel.");
+        if ((atual.comissaoPatrocinadorStatus || "acumulada") !== "acumulada") throw new Error(atual.comissaoPatrocinadorStatus === "paga" ? "Este bônus já foi pago." : "Este bônus entrou em um pedido de saque. Pague pelo pedido em Comissões.");
+        tx.update(ref, { comissaoPatrocinadorStatus: "paga", comissaoPatrocinadorPagaEm: agora });
+      });
       setLeadsEnergia(prev => prev.map((l: any) => l.id === lead.id ? { ...l, comissaoPatrocinadorStatus: "paga", comissaoPatrocinadorPagaEm: agora } : l));
       toast.success("Bônus de rede marcado como pago.");
     } catch (e) {
       console.error("Erro ao marcar bônus de rede:", e);
-      toast.error("Não foi possível marcar o bônus como pago.");
+      toast.error(e instanceof Error ? e.message : "Não foi possível marcar o bônus como pago.");
     }
   };
 
@@ -3389,26 +3403,27 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
   };
 
   // Liquidação direta pela Mesa, separada por ciclo e sem depender de solicitação.
-  const handleLiquidarCicloEnergia = async (parceiroId: string, parceiroNome: string, ciclo: CicloSolar) => {
+  const handleLiquidarCicloEnergia = async (parceiroId: string, parceiroNome: string, ciclo: CicloSolar, tipo: TipoComissaoSolar = "vendas") => {
     if (userRole === "contador") {
       toast.error("Somente a administração pode liquidar comissões.");
       return;
     }
+    const c = CAMPOS_COMISSAO[tipo];
+    const rotulo = tipo === "rede" ? "Bônus de rede" : "Comissão";
     const elegiveis = leadsEnergia.filter((l: any) =>
-      (l.parceiroId || "") === parceiroId && (l.status || "novo") === "concluido" &&
-      (l.comissaoStatus || "acumulada") !== "paga" && Number(l.comissaoParceiro) > 0 &&
-      cicloDoLead(l) === ciclo && liquidavelPelaMesa(l)
+      (l[c.dono] || "") === parceiroId && cicloDoLead(l) === ciclo && liquidavelPelaMesa(visaoComissao(l, tipo))
     );
     if (elegiveis.length === 0) return;
-    const total = elegiveis.reduce((acc: number, l: any) => acc + (Number(l.comissaoParceiro) || 0), 0);
+    const total = elegiveis.reduce((acc: number, l: any) => acc + Math.round((Number(l[c.valor]) || 0) * 100), 0) / 100;
     const confirmado = window.confirm(
-      `Confirmar o pagamento de ${formatCurrencyBRL(total)} para ${parceiroNome}?\n\n${elegiveis.length} contrato(s) serão marcados como Comissão Paga no painel do parceiro.`
+      `Confirmar o pagamento de ${formatCurrencyBRL(total)} para ${parceiroNome}?\n\n${elegiveis.length} contrato(s) serão marcados como ${rotulo} Pago no painel do parceiro.`
     );
     if (!confirmado) return;
-    setEnergiaSavingId(parceiroId);
+    const chaveSalvando = tipo === "rede" ? `rede:${parceiroId}` : parceiroId;
+    setEnergiaSavingId(chaveSalvando);
     try {
       const pendentesSnap = await getDocs(query(collection(db, "solicitacoes_comissao"), where("partnerId", "==", parceiroId)));
-      const pendentes = pendentesSnap.docs.filter(s => s.data().origem === "energia_solar" && s.data().status === "pendente" && (s.data().cicloPagamento || "mensal_25") === ciclo);
+      const pendentes = pendentesSnap.docs.filter(s => s.data().origem === c.origem && s.data().status === "pendente" && (s.data().cicloPagamento || "mensal_25") === ciclo);
       const vinculados = await Promise.all(pendentes.map(async s => ({ snap: s, ids: await energiaIdsDoSaque({ id: s.id, ...s.data() } as SolicitacaoComissao) })));
       const idsPendentes = vinculados.flatMap(v => v.ids);
       if (new Set(idsPendentes).size !== idsPendentes.length) throw new Error("Há saques com contratos sobrepostos. Confira antes de pagar.");
@@ -3417,32 +3432,32 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
         const saqueSnaps = await Promise.all(vinculados.map(v => tx.get(v.snap.ref)));
         const leadSnaps = await Promise.all(elegiveis.map((l: any) => tx.get(doc(db, "leads_energia", l.id))));
         const leadMap = new Map(leadSnaps.map(s => [s.id, s]));
-        const totalAtual = leadSnaps.reduce((sum, snap) => sum + Math.round(Number(snap.data()?.comissaoParceiro || 0) * 100), 0);
+        const totalAtual = leadSnaps.reduce((sum, snap) => sum + Math.round(Number(snap.data()?.[c.valor] || 0) * 100), 0);
         if (totalAtual !== Math.round(total * 100)) throw new Error("O valor das comissões mudou. Confira antes de pagar.");
         for (let i = 0; i < vinculados.length; i++) {
           const saque = saqueSnaps[i].data();
           const { ids } = vinculados[i];
-          if (!saque || saque.status !== "pendente" || saque.partnerId !== parceiroId || (saque.cicloPagamento || "mensal_25") !== ciclo || JSON.stringify(saque.detalhes?.leadIds || ids) !== JSON.stringify(ids) || ids.some(id => !leadMap.has(id))) throw new Error("O saque mudou ou inclui contratos fora deste pagamento. Atualize o painel.");
-          const valor = ids.reduce((sum, id) => sum + Math.round(Number(leadMap.get(id)?.data()?.comissaoParceiro || 0) * 100), 0);
+          if (!saque || saque.status !== "pendente" || saque.origem !== c.origem || saque.partnerId !== parceiroId || (saque.cicloPagamento || "mensal_25") !== ciclo || JSON.stringify(saque.detalhes?.leadIds || ids) !== JSON.stringify(ids) || ids.some(id => !leadMap.has(id))) throw new Error("O saque mudou ou inclui contratos fora deste pagamento. Atualize o painel.");
+          const valor = ids.reduce((sum, id) => sum + Math.round(Number(leadMap.get(id)?.data()?.[c.valor] || 0) * 100), 0);
           if (valor !== Math.round(Number(saque.valor) * 100)) throw new Error("O valor de um saque não corresponde aos contratos. Confira antes de pagar.");
         }
         for (const snap of leadSnaps) {
           const lead = snap.data();
-          const status = lead?.comissaoStatus || "acumulada";
-          if (!lead || lead.parceiroId !== parceiroId || cicloDoLead(lead) !== ciclo || !liquidavelPelaMesa(lead) || !["acumulada", "solicitada"].includes(status) || (status === "solicitada" && !idsPendentes.includes(snap.id)) || (status === "acumulada" && idsPendentes.includes(snap.id))) {
+          const status = lead?.[c.status] || "acumulada";
+          if (!lead || lead[c.dono] !== parceiroId || cicloDoLead(lead) !== ciclo || !liquidavelPelaMesa(visaoComissao(lead, tipo)) || !["acumulada", "solicitada"].includes(status) || (status === "solicitada" && !idsPendentes.includes(snap.id)) || (status === "acumulada" && idsPendentes.includes(snap.id))) {
             throw new Error("Uma comissão mudou ou possui saque sem vínculo confirmado. Atualize o painel.");
           }
-          if (status === "solicitada" && !vinculados.some(v => v.ids.includes(snap.id) && lead.comissaoSolicitadaEm === v.snap.data().dataSolicitacao)) throw new Error("A solicitação deste contrato mudou. Atualize o painel.");
+          if (status === "solicitada" && !vinculados.some(v => v.ids.includes(snap.id) && lead[c.solicitadaEm] === v.snap.data().dataSolicitacao)) throw new Error("A solicitação deste contrato mudou. Atualize o painel.");
         }
         for (const snap of saqueSnaps) tx.update(snap.ref, { status: "pago", dataPagamento: agora, comprovante: "Pagamento direto registrado pela Mesa PROSFEC" });
-        for (const snap of leadSnaps) tx.update(snap.ref, {
-          comissaoStatus: "paga", comissaoPagaEm: agora, atualizadoEm: agora,
-          ultimaMovimentacaoMesaEm: agora, ultimaMovimentacaoMesaTexto: "Comissão paga pela Mesa PROSFEC"
-        });
+        // O bônus de rede não gera movimentação no contrato do vendedor.
+        for (const snap of leadSnaps) tx.update(snap.ref, tipo === "rede"
+          ? { [c.status]: "paga", [c.pagaEm]: agora }
+          : { comissaoStatus: "paga", comissaoPagaEm: agora, atualizadoEm: agora, ultimaMovimentacaoMesaEm: agora, ultimaMovimentacaoMesaTexto: "Comissão paga pela Mesa PROSFEC" });
       });
       const ids = new Set(elegiveis.map((l: any) => l.id));
       setLeadsEnergia(prev => prev.map((l: any) =>
-        ids.has(l.id) ? { ...l, comissaoStatus: "paga", comissaoPagaEm: agora, ultimaMovimentacaoMesaEm: agora } : l
+        ids.has(l.id) ? (tipo === "rede" ? { ...l, [c.status]: "paga", [c.pagaEm]: agora } : { ...l, comissaoStatus: "paga", comissaoPagaEm: agora, ultimaMovimentacaoMesaEm: agora }) : l
       ));
       setComissoes(prev => prev.map(s => pendentes.some(p => p.id === s.id) ? { ...s, status: "pago", dataPagamento: agora } : s));
       toast.success(`Pagamento de ${formatCurrencyBRL(total)} registrado para ${parceiroNome}.`);
@@ -3604,17 +3619,20 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
       .reduce((acc: number, l: any) => acc + (Number(l.comissaoParceiro) || 0), 0)
   };
 
-  const agruparEnergiaPorParceiro = (ciclo: CicloSolar) => Array.from(
-    energiaConcluidos.filter((l: any) => cicloDoLead(l) === ciclo && ["acumulada", "solicitada"].includes(l.comissaoStatus || "acumulada") && Number(l.comissaoParceiro) > 0)
-      .reduce((acc: Map<string, any>, l: any) => {
-        const id = l.parceiroId || "";
-        if (!id) return acc;
-        const atual = acc.get(id) || { id, nome: l.parceiroNome || "Parceiro", contratos: 0, total: 0, liquidavel: 0, solicitado: false };
-        acc.set(id, { ...atual, contratos: atual.contratos + 1, total: atual.total + Number(l.comissaoParceiro), liquidavel: atual.liquidavel + (liquidavelPelaMesa(l) ? Number(l.comissaoParceiro) : 0), solicitado: atual.solicitado || l.comissaoStatus === "solicitada" });
-        return acc;
-      }, new Map()).values()
-  ).sort((a: any, b: any) => b.total - a.total);
-  const energiaPagamentosPorParceiro = CICLOS_SOLARES.flatMap(c => agruparEnergiaPorParceiro(c));
+  const agruparEnergiaPorParceiro = (ciclo: CicloSolar, tipo: TipoComissaoSolar = "vendas") => {
+    const c = CAMPOS_COMISSAO[tipo];
+    return Array.from(
+      energiaConcluidos.filter((l: any) => cicloDoLead(l) === ciclo && ["acumulada", "solicitada"].includes(l[c.status] || "acumulada") && Number(l[c.valor]) > 0)
+        .reduce((acc: Map<string, any>, l: any) => {
+          const id = l[c.dono] || "";
+          if (!id) return acc;
+          const atual = acc.get(id) || { id, nome: (tipo === "rede" ? l.patrocinadorNome : l.parceiroNome) || "Parceiro", contratos: 0, total: 0, liquidavel: 0, solicitado: false };
+          acc.set(id, { ...atual, contratos: atual.contratos + 1, total: atual.total + Number(l[c.valor]), liquidavel: atual.liquidavel + (liquidavelPelaMesa(visaoComissao(l, tipo)) ? Number(l[c.valor]) : 0), solicitado: atual.solicitado || l[c.status] === "solicitada" });
+          return acc;
+        }, new Map()).values()
+    ).sort((a: any, b: any) => b.total - a.total);
+  };
+  const energiaPagamentosPorParceiro = (["vendas", "rede"] as const).flatMap(t => CICLOS_SOLARES.flatMap(c => agruparEnergiaPorParceiro(c, t)));
 
 
   const adminNavItems = [
@@ -5054,19 +5072,23 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
 
                   {energiaSubTab === "ciclo" && (
                     <div className="space-y-3">
-                      {CICLOS_SOLARES.map(ciclo => {
-                        const grupos = agruparEnergiaPorParceiro(ciclo);
+                      {(["vendas", "rede"] as const).map(tipo => <div key={tipo} className="space-y-3" role="group" aria-label={tipo === "rede" ? "Bônus de Rede (5%)" : "Comissões de venda própria"}>
+                        <h3 className="text-sm font-extrabold text-slate-900 pt-1">{tipo === "rede" ? "Bônus de Rede (5%) — indicadores" : "Comissões de venda própria"}</h3>
+                        {CICLOS_SOLARES.map(ciclo => {
+                        const grupos = agruparEnergiaPorParceiro(ciclo, tipo);
+                        const salvando = (id: string) => energiaSavingId === (tipo === "rede" ? `rede:${id}` : id);
                         return <section key={ciclo} className="rounded-2xl border border-energy-portal-line bg-energy-portal-surface p-4 text-energy-portal-ink space-y-3">
-                          <h3 className="font-bold">Ciclo {NOMES_CICLOS[ciclo]}</h3>
+                          <h4 className="font-bold">Ciclo {NOMES_CICLOS[ciclo]}</h4>
                           <p className="text-sm text-energy-portal-muted">{ciclo === "semanal" ? "Vendas seg–sex; pagamento na sexta seguinte" : ciclo === "quinzenal" ? "Dias 1–15: dia 20; dias 16–fim: dia 5 seguinte" : "Fechamento dia 10; NF dia 20; pagamento dia 25"} • Próxima janela: {formatarDiaPagamento(proximaJanela(ciclo, new Date()))}</p>
                           <p className="text-sm">Total em aberto: <strong>{formatCurrencyBRL(grupos.reduce((sum, p) => sum + p.total, 0))}</strong></p>
-                          {grupos.length === 0 && <p className="text-sm text-energy-portal-muted">Nenhuma comissão em aberto neste ciclo.</p>}
+                          {grupos.length === 0 && <p className="text-sm text-energy-portal-muted">{tipo === "rede" ? "Nenhum bônus de rede em aberto neste ciclo." : "Nenhuma comissão em aberto neste ciclo."}</p>}
                           {grupos.map(p => <div key={p.id} className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-3 rounded-xl bg-energy-portal-soft p-3">
                             <div className="min-w-0"><p className="font-semibold truncate">{p.nome}</p><p className="text-xs">{p.contratos} contrato(s) • Total: {formatCurrencyBRL(p.total)} • A liquidar: {formatCurrencyBRL(p.liquidavel)}{p.solicitado ? " • Saque solicitado" : ""}</p></div>
-                            <button onClick={() => handleLiquidarCicloEnergia(p.id, p.nome, ciclo)} disabled={p.liquidavel <= 0 || energiaSavingId === p.id || userRole === "contador"} className="rounded-lg bg-energy-portal-action text-energy-portal-inverse px-3 py-2 text-xs font-bold disabled:opacity-50 cursor-pointer">{energiaSavingId === p.id ? "Registrando..." : `Liquidar ${NOMES_CICLOS[ciclo]}`}</button>
+                            <button onClick={() => handleLiquidarCicloEnergia(p.id, p.nome, ciclo, tipo)} disabled={p.liquidavel <= 0 || salvando(p.id) || userRole === "contador"} className="rounded-lg bg-energy-portal-action text-energy-portal-inverse px-3 py-2 text-xs font-bold disabled:opacity-50 cursor-pointer">{salvando(p.id) ? "Registrando..." : tipo === "rede" ? `Liquidar bônus ${NOMES_CICLOS[ciclo]}` : `Liquidar ${NOMES_CICLOS[ciclo]}`}</button>
                           </div>)}
                         </section>;
-                      })}
+                        })}
+                      </div>)}
                     </div>
                   )}
 
@@ -5264,6 +5286,8 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                     <span className="font-bold text-emerald-800">🤝 Bônus de rede: {formatCurrencyBRL(Number(lead.comissaoPatrocinador))} → {lead.patrocinadorNome || "indicador"}</span>
                                     {lead.comissaoPatrocinadorStatus === "paga" ? (
                                       <span className="bg-emerald-600 text-white font-extrabold px-2 py-0.5 rounded-full text-[9px] uppercase">Paga</span>
+                                    ) : lead.comissaoPatrocinadorStatus === "solicitada" ? (
+                                      <span className="bg-sky-600 text-white font-extrabold px-2 py-0.5 rounded-full text-[9px] uppercase">Saque solicitado</span>
                                     ) : (
                                       <button onClick={() => handleMarcarBonusRedePago(lead)} className="bg-white border border-emerald-400 text-emerald-800 font-extrabold px-2 py-0.5 rounded-full text-[9px] uppercase cursor-pointer">Marcar bônus como pago</button>
                                     )}
@@ -6571,7 +6595,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                       ? "bg-sky-50 text-sky-700 border border-sky-200"
                                       : "bg-emerald-50 text-emerald-700 border border-emerald-200"
                                   }`}>
-                                    {(sol as any).origem === "vendas" ? "Comissões de Vendas" : (sol as any).origem === "energia_solar" ? `Energia Solar — ${NOMES_CICLOS[(sol as any).cicloPagamento || "mensal_25"] || "Mensal"}` : "Serviços Passo 6"}
+                                    {(sol as any).origem === "vendas" ? "Comissões de Vendas" : (sol as any).origem === "energia_solar" ? `Energia Solar — ${NOMES_CICLOS[(sol as any).cicloPagamento || "mensal_25"] || "Mensal"}` : (sol as any).origem === "energia_rede" ? `Bônus de Rede (5%) — ${NOMES_CICLOS[(sol as any).cicloPagamento || "mensal_25"] || "Mensal"}` : "Serviços Passo 6"}
                                   </span>
                                 </td>
 

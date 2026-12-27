@@ -1,5 +1,10 @@
 # Roadmap
 
+- [x] Minha Rede: janela Comissões e Ciclos da Rede com saque do bônus de 5% por ciclo e liquidação ADM separada
+- [x] Testar calendário do bônus de rede (187 testes) e a janela isolada no computador/celular
+- [ ] Publicar as regras Firebase com o saque do bônus de rede — ação do usuário no Console; não exercitadas no emulador
+- [ ] Conferir saque e liquidação do bônus de rede com contas reais ADM/indicador — sem sessão Firebase disponível
+
 - [x] Integrar calendário único dos três ciclos, preservando fechamentos antigos no mensal
 - [x] Criar resumo financeiro flutuante do parceiro e separar liquidação ADM por ciclo
 - [x] Testar calendários, rolagem, bloqueios e saldos (184 testes); conferir janela financeira isolada desktop/celular
