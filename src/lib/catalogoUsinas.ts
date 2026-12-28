@@ -228,3 +228,11 @@ export function regrasOfertaUsina(u: UsinaCompativel): string {
   const extra = u.descontoMaximo > u.desconto ? ` Pode chegar a ${u.descontoMaximo}% conforme fidelidade/contrato.` : "";
   return `${u.nome} · ${u.desconto}% de desconto (${u.detalhe}).${extra}${u.sobAnalise ? " Cliente com placa solar: sujeito à análise da usina." : ""}\n\n${u.regras}`;
 }
+
+/** Texto do cadastro da usina guardado na oferta, sem o resumo de desconto montado ao aplicar (que pode ficar defasado se a Mesa ajustar o percentual). */
+export function regrasCadastroUsina(regras: unknown): string {
+  if (typeof regras !== "string") return "";
+  const texto = regras.trim();
+  const corte = texto.indexOf("\n\n");
+  return corte > 0 && /^.+ · [\d.,]+% de desconto \(/.test(texto.slice(0, corte)) ? texto.slice(corte + 2).trim() : texto;
+}

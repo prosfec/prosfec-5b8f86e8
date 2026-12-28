@@ -1,4 +1,4 @@
-import { BadgeDollarSign, Banknote, FileText, MessageSquareText, ReceiptText, ShieldCheck, SolarPanel, Zap } from "lucide-react";
+import { BadgeDollarSign, Banknote, FileText, MessageSquareText, ReceiptText, ScrollText, ShieldCheck, SolarPanel, Zap } from "lucide-react";
 import type { CondicoesUsina } from "../lib/catalogoUsinas";
 
 const BLOCOS: { chave: keyof CondicoesUsina; rotulo: string; icone: typeof FileText }[] = [
@@ -10,8 +10,8 @@ const BLOCOS: { chave: keyof CondicoesUsina; rotulo: string; icone: typeof FileT
   { chave: "regraTarifaria", rotulo: "Regra Tarifária", icone: ReceiptText },
 ];
 
-/** Grade Fintech Premium com os 6 blocos de regras operacionais da usina. */
-export function GradeCondicoesUsina({ condicoes, empresa, observacao }: { condicoes: CondicoesUsina; empresa?: string; observacao?: string }) {
+/** Grade Fintech Premium com os 6 blocos, o card fixo das regras do cadastro da usina e a observação da Mesa. */
+export function GradeCondicoesUsina({ condicoes, empresa, observacao, regras }: { condicoes: CondicoesUsina; empresa?: string; observacao?: string; regras?: string }) {
   return <section className="condicoes-usina" aria-label="Condições e regras operacionais">
     <header className="condicoes-usina-head"><span><Zap size={14} /> Condições & regras operacionais</span>{empresa && <em>{empresa}</em>}</header>
     <dl className="condicoes-usina-grid">
@@ -20,6 +20,7 @@ export function GradeCondicoesUsina({ condicoes, empresa, observacao }: { condic
         <div className="min-w-0"><dt>{rotulo}</dt><dd>{typeof condicoes[chave] === "string" && condicoes[chave] ? condicoes[chave] : "N/A"}</dd></div>
       </div>)}
     </dl>
+    {regras && <div className="condicoes-usina-regras"><ScrollText size={16} aria-hidden="true" /><div className="min-w-0"><strong>Regras operacionais</strong><p>{regras}</p></div></div>}
     {observacao && <div className="condicoes-usina-obs"><MessageSquareText size={14} aria-hidden="true" /><div className="min-w-0"><strong>Observação da Mesa</strong><p>{observacao}</p></div></div>}
   </section>;
 }

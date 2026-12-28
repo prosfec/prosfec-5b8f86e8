@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { identificarDistribuidora, recomendarUsinas } from "./catalogoUsinas";
+import { identificarDistribuidora, recomendarUsinas, regrasCadastroUsina, regrasOfertaUsina } from "./catalogoUsinas";
 
 const nomes = (r: ReturnType<typeof recomendarUsinas>) => r.compativeis.map(u => `${u.nome}:${u.desconto}`);
 
@@ -127,5 +127,17 @@ describe("condições visuais da usina", () => {
     const u = recomendarUsinas({ distribuidora: "cemig", consumoKwh: 1500, possuiPlaca: true }).compativeis.find(x => x.nome === "Usina 26")!;
     expect(u.condicoes.placaSolar).toBe("Atende · excedente acima de 1.000 kWh (sob análise)");
     expect(u.condicoes.valorMinimo).toBe("Consumo mín. 260 kWh · fatura mín. R$ 300,00");
+  });
+});
+
+describe("regras operacionais exibidas abaixo dos 6 blocos", () => {
+  it("mostra só o texto do cadastro da usina, sem o resumo de desconto montado ao aplicar", () => {
+    const u = recomendarUsinas({ distribuidora: "cemig", consumoKwh: 1500, possuiPlaca: true }).compativeis.find(x => x.nome === "Usina 26")!;
+    expect(regrasOfertaUsina(u)).not.toBe(u.regras);
+    expect(regrasCadastroUsina(regrasOfertaUsina(u))).toBe(u.regras);
+  });
+  it("mantém inteiro um texto que não começa pelo resumo de desconto e ignora valores inválidos", () => {
+    expect(regrasCadastroUsina("Regras digitadas pela Mesa\n\nSegundo parágrafo")).toBe("Regras digitadas pela Mesa\n\nSegundo parágrafo");
+    expect(regrasCadastroUsina(undefined)).toBe("");
   });
 });

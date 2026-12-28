@@ -8,7 +8,7 @@ import { camposPropostaSolar } from "../lib/dadosSimulacaoProsfec";
 import { validarPdfSimulacao, type LeadSolar } from "../lib/validacaoFichaSolar";
 import PainelUsinasRecomendadas, { type PerfilPainel } from "./PainelUsinasRecomendadas";
 import { GradeCondicoesUsina } from "./GradeCondicoesUsina";
-import { identificarDistribuidora, nomeDistribuidora, regrasOfertaUsina, type UsinaCompativel } from "../lib/catalogoUsinas";
+import { identificarDistribuidora, nomeDistribuidora, regrasCadastroUsina, regrasOfertaUsina, type UsinaCompativel } from "../lib/catalogoUsinas";
 
 const novaOferta = (tipo: "gd" | "alugsol"): OfertaDraft => ({ id: crypto.randomUUID(), tipo, empresa: tipo === "alugsol" ? "AlugSol" : "", desconto: "", economia: "", locacao: "", regras: "", arquivo: null });
 export default function ModalCriarSimulacaoEnergia({ lead, onClose, onUpdated }: { lead: LeadSolar; onClose: () => void; onUpdated: (lead: LeadSolar) => void }) {
@@ -76,7 +76,7 @@ export default function ModalCriarSimulacaoEnergia({ lead, onClose, onUpdated }:
                   <label className="simulacao-full">PDF próprio (opcional)<FileText size={16} /><input key={o.arquivo?.name || "sem-anexo"} type="file" accept="application/pdf,.pdf" onChange={e => { const f = e.target.files?.[0]; if (!f) return; const error = validarPdfSimulacao(f); if (error) { setErro(error); e.target.value = ""; alterar(o.id, { arquivo: null }); return; } setErro(""); alterar(o.id, { arquivo: f }); }} />{o.arquivo && <span className="simulacao-muted break-words">{o.arquivo.name}</span>}</label>
                   {o.arquivo && <Button type="button" variant="outline" className="simulacao-button" onClick={() => alterar(o.id, { arquivo: null })}><Trash2 /> Remover PDF próprio</Button>}
                   {o.condicoes ? <div className="simulacao-full">
-                    <GradeCondicoesUsina condicoes={o.condicoes} empresa={o.empresa} />
+                    <GradeCondicoesUsina condicoes={o.condicoes} empresa={o.empresa} regras={regrasCadastroUsina(o.regras)} />
                     <label className="flex flex-col gap-1.5 text-xs font-semibold">Observação da Mesa (opcional)<textarea rows={3} maxLength={2000} placeholder="Recado rápido para o assessor" value={o.observacao || ""} onChange={e => alterar(o.id, { observacao: e.target.value })} /></label>
                     <Button type="button" variant="ghost" size="sm" className="mt-1" onClick={() => alterar(o.id, { condicoes: undefined, observacao: "" })}>Editar regras em texto livre</Button>
                   </div> : <label className="simulacao-full">Roteiro e regras operacionais<textarea required rows={5} maxLength={10000} value={o.regras} onChange={e => alterar(o.id, { regras: e.target.value })} /></label>}
