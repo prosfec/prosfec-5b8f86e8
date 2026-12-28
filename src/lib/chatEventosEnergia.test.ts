@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   catalogoMensagensRapidasInicial,
   criarNotaPendenciaMesa,
+  criarNotaFollowupMesa,
+  ehFollowupMesaSolar,
+  documentoMensagensRapidas,
   ehPendenciaMesaSolar,
   ehPropostaSelecionadaSolar,
   estadoPropostaSelecionadaSolar,
@@ -55,5 +58,22 @@ describe("chat operacional solar — proposta selecionada e pendências rápidas
     const c3 = removerItemMensagemRapida(c2, "m1");
     expect(c3.revisao).toBe(3);
     expect(c3.itens).toEqual([]);
+  });
+});
+
+describe("follow-up da Mesa", () => {
+  it("gera um evento exclusivo da Mesa sem converter texto comum ou pendência em follow-up", () => {
+    const item = { id: "f1", titulo: "Retorno", texto: "Aguardamos seu retorno." };
+    const nota = criarNotaFollowupMesa(item, "2026-12-28T14:00:00.000Z", () => "n1");
+    expect(nota).toMatchObject({ id: "n1", tipo: "followup_mesa", titulo: item.titulo, texto: item.texto, papel: "adm", data: "2026-12-28T14:00:00.000Z" });
+    expect(ehFollowupMesaSolar(nota)).toBe(true);
+    expect(ehPendenciaMesaSolar(nota)).toBe(false);
+    expect(ehFollowupMesaSolar({ ...nota, papel: "parceiro" })).toBe(false);
+    expect(ehFollowupMesaSolar({ papel: "adm", texto: "Follow-up: Retorno" })).toBe(false);
+    expect(ehFollowupMesaSolar(criarNotaPendenciaMesa(item, nota.data))).toBe(false);
+  });
+  it("mantém o catálogo de follow-up separado do catálogo existente de pendências", () => {
+    expect(documentoMensagensRapidas("pendencia")).toBe("mensagens_rapidas_energia");
+    expect(documentoMensagensRapidas("followup")).toBe("mensagens_rapidas_followup_energia");
   });
 });

@@ -2304,6 +2304,41 @@ select option {
 .cotacao-evento .pendencia-evento-head h3 { color: var(--color-pendencia-header-ink); }
 .pendencia-evento-texto { font-size: 13px; line-height: 1.55; color: var(--color-simulation-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 
+/* Follow-up da Mesa e ações rápidas lado a lado */
+:root {
+  --color-followup-header: #164ba0;
+  --color-followup-header-ink: #f8fbff;
+  --color-followup-accent: #bfdbfe;
+  --color-followup-border: #a6c7f1;
+  --color-followup-surface: #f2f7ff;
+  --color-followup-action: #164ba0;
+}
+.dark {
+  --color-followup-header: #14315e;
+  --color-followup-header-ink: #f1f6ff;
+  --color-followup-accent: #93c5fd;
+  --color-followup-border: #355b8b;
+  --color-followup-surface: #142338;
+  --color-followup-action: #bfdbfe;
+}
+.followup-evento { border-color: var(--color-followup-border); background: var(--color-followup-surface); }
+.followup-evento-head { background: var(--color-followup-header); color: var(--color-followup-header-ink); border-top: 3px solid var(--color-followup-accent); }
+.followup-evento-head .cotacao-evento-icon { border-color: var(--color-followup-accent); color: var(--color-followup-accent); }
+.cotacao-evento .followup-evento-head .cotacao-evento-marca { color: var(--color-followup-accent); }
+.cotacao-evento .followup-evento-head h3 { color: var(--color-followup-header-ink); }
+.lead-dossie .chat-op-input-mesa { flex-wrap: wrap; gap: 10px; }
+.lead-dossie .chat-op-input-mesa textarea { flex: 1 1 100%; min-width: 0; width: 100%; }
+.chat-mensagens-rapidas { display: inline-grid; grid-template-columns: repeat(2, max-content); gap: 10px; max-width: 100%; }
+.chat-mensagem-rapida { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 8px 12px; border: 1px solid; border-radius: 14px; font-size: 11px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.chat-mensagem-rapida:disabled { opacity: .4; cursor: not-allowed; }
+.chat-mensagem-rapida:focus-visible { outline: 2px solid var(--color-simulation-action); outline-offset: 3px; }
+.chat-mensagem-rapida:not(:disabled):hover { filter: brightness(.94); }
+.chat-mensagem-rapida-pendencia { background: var(--color-pendencia-surface); border-color: var(--color-pendencia-border); color: var(--color-pendencia-header); }
+.dark .chat-mensagem-rapida-pendencia, .dark .chat-rapida-icone-pendencia { color: var(--color-pendencia-header-ink); }
+.chat-mensagem-rapida-followup { background: var(--color-followup-surface); border-color: var(--color-followup-border); color: var(--color-followup-action); }
+.chat-rapida-icone-followup { color: var(--color-followup-action); }
+.chat-rapida-icone-pendencia { color: var(--color-pendencia-header); }
+
 /* Grade de condições da usina (Fintech Premium) */
 .condicoes-usina { margin: 14px 0; border: 1px solid var(--color-simulation-border); border-radius: 10px; background: var(--color-simulation-ground); overflow: hidden; }
 .condicoes-usina-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--color-simulation-border); background: var(--color-simulation-surface); }

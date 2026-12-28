@@ -1,5 +1,11 @@
 import type { LeadSolar } from "./validacaoFichaSolar";
 
+export type CategoriaMensagemMesa = "pendencia" | "followup";
+
+export function documentoMensagensRapidas(categoria: CategoriaMensagemMesa): string {
+  return categoria === "followup" ? "mensagens_rapidas_followup_energia" : "mensagens_rapidas_energia";
+}
+
 export interface MensagemRapidaPendencia {
   id: string;
   titulo: string;
@@ -57,7 +63,7 @@ export function validarMensagemRapida(titulo: string, texto: string): { titulo: 
   const body = texto.trim();
   if (!t) throw new Error("Informe um título para a mensagem rápida.");
   if (t.length > LIMITE_TITULO_MENSAGEM_RAPIDA) throw new Error(`O título pode ter no máximo ${LIMITE_TITULO_MENSAGEM_RAPIDA} caracteres.`);
-  if (!body) throw new Error("Informe o texto da pendência.");
+  if (!body) throw new Error("Informe o texto da mensagem.");
   if (body.length > LIMITE_TEXTO_MENSAGEM_RAPIDA) throw new Error(`O texto pode ter no máximo ${LIMITE_TEXTO_MENSAGEM_RAPIDA} caracteres.`);
   return { titulo: t, texto: body };
 }
@@ -112,4 +118,12 @@ export function criarNotaPendenciaMesa(item: MensagemRapidaPendencia, agora: str
     papel: "adm",
     data: agora,
   };
+}
+
+export function ehFollowupMesaSolar(nota: Record<string, unknown>): boolean {
+  return nota["tipo"] === "followup_mesa" && nota["papel"] === "adm";
+}
+
+export function criarNotaFollowupMesa(item: MensagemRapidaPendencia, agora: string, gerarId: () => string = () => crypto.randomUUID()) {
+  return { ...criarNotaPendenciaMesa(item, agora, gerarId), tipo: "followup_mesa" };
 }

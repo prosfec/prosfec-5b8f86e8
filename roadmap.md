@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Adicionar Follow-up azul com modelos separados, envio direto e botões espaçados
+- [x] Testar eventos e persistência simulada dos modelos (209 testes); conferir cards e botões isolados no computador/celular, claro/escuro
+- [ ] Conferir gravação do Follow-up com contas reais ADM/parceiro — sem sessão Firebase disponível
+
 - [x] Atualizar regras e descontos das 7 usinas pelo informativo oficial (PDF), no padrão e no catálogo já salvo, mantendo Energisa MS e Enel RJ na 120, comissões e ciclos
 - [x] Testar catálogo novo, catálogo antigo salvo e catálogo editado depois (198 testes)
 - [ ] Conferir a aba Usinas e uma recomendação na Mesa com a conta ADM real — sem sessão Firebase disponível

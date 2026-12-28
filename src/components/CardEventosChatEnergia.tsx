@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Clock3, FileCheck2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock3, FileCheck2, MessageCircle } from "lucide-react";
 import { estadoPropostaSelecionadaSolar } from "../lib/chatEventosEnergia";
 import type { LeadSolar, OfertaEnergia } from "../lib/validacaoFichaSolar";
 
@@ -65,6 +65,25 @@ export function CardPendenciaMesaEnergia({ nota }: { nota: Record<string, any> }
     <div className="cotacao-evento-body">
       <p className="pendencia-evento-texto">{texto}</p>
       <p className="cotacao-evento-meta">Enviada por <strong>{nota["autor"] || "Mesa PROSFEC"}</strong>{enviadaEm && <> · <time dateTime={iso}>{enviadaEm}</time></>}</p>
+    </div>
+  </article>;
+}
+
+export function CardFollowupMesaEnergia({ nota }: { nota: Record<string, any> }) {
+  const titulo = typeof nota["titulo"] === "string" && nota["titulo"].trim() ? nota["titulo"].trim() : "Follow-up da Mesa";
+  const texto = typeof nota["texto"] === "string" ? nota["texto"] : "";
+  const { iso, texto: enviadaEm } = formatarDataNota(nota["data"]);
+  return <article className="cotacao-evento followup-evento" aria-label={`Follow-up: ${titulo}`}>
+    <header className="cotacao-evento-head followup-evento-head">
+      <span className="cotacao-evento-icon"><MessageCircle aria-hidden="true" /></span>
+      <div className="min-w-0">
+        <span className="cotacao-evento-marca">MESA DE OPERAÇÕES · FOLLOW-UP</span>
+        <h3>{titulo}</h3>
+      </div>
+    </header>
+    <div className="cotacao-evento-body">
+      <p className="pendencia-evento-texto">{texto}</p>
+      <p className="cotacao-evento-meta">Enviado por <strong>{nota["autor"] || "Mesa PROSFEC"}</strong>{enviadaEm && <> · <time dateTime={iso}>{enviadaEm}</time></>}</p>
     </div>
   </article>;
 }

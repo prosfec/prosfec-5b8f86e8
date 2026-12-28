@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { AlertTriangle, Loader2, Pencil, Plus, Send, Trash2, X, Zap } from "lucide-react";
+import { AlertTriangle, MessageCircle, Loader2, Pencil, Plus, Send, Trash2, X } from "lucide-react";
 import { Button } from "./ui/button";
 import {
   catalogoMensagensRapidasInicial,
   LIMITE_TEXTO_MENSAGEM_RAPIDA,
   LIMITE_TITULO_MENSAGEM_RAPIDA,
   type CatalogoMensagensRapidas,
+  type CategoriaMensagemMesa,
   type MensagemRapidaPendencia,
 } from "../lib/chatEventosEnergia";
 import {
@@ -17,10 +18,15 @@ import {
 
 interface Props {
   disabled?: boolean;
+  categoria?: CategoriaMensagemMesa;
   onEnviar: (item: MensagemRapidaPendencia) => Promise<void> | void;
 }
 
-export function MensagensRapidasPendencia({ disabled = false, onEnviar }: Props) {
+export function MensagensRapidasPendencia({ disabled = false, onEnviar, categoria = "pendencia" }: Props) {
+  const followup = categoria === "followup";
+  const nome = followup ? "Follow-up" : "Pendência";
+  const descricao = followup ? "follow-up" : "pendência";
+  const Icone = followup ? MessageCircle : AlertTriangle;
   const [open, setOpen] = useState(false);
   const [catalogo, setCatalogo] = useState<CatalogoMensagensRapidas>(catalogoMensagensRapidasInicial);
   const [carregando, setCarregando] = useState(false);
@@ -34,12 +40,12 @@ export function MensagensRapidasPendencia({ disabled = false, onEnviar }: Props)
     let ativo = true;
     setCarregando(true);
     setErro("");
-    carregarMensagensRapidasPendencia()
+    carregarMensagensRapidasPendencia(categoria)
       .then(c => { if (ativo) setCatalogo(c); })
       .catch(e => { if (ativo) setErro(e instanceof Error ? e.message : "Não foi possível carregar as mensagens rápidas."); })
       .finally(() => { if (ativo) setCarregando(false); });
     return () => { ativo = false; };
-  }, [open]);
+  }, [open, categoria]);
 
   async function salvarModelo(e: React.FormEvent) {
     e.preventDefault();
@@ -47,7 +53,7 @@ export function MensagensRapidasPendencia({ disabled = false, onEnviar }: Props)
     setSalvando(true);
     setErro("");
     try {
-      const proximo = await salvarMensagemRapidaPendencia(editando, catalogo.revisao);
+      const proximo = await salvarMensagemRapidaPendencia(editando, catalogo.revisao, categoria);
       setCatalogo(proximo);
       setEditando(null);
     } catch (err) {
@@ -62,7 +68,7 @@ export function MensagensRapidasPendencia({ disabled = false, onEnviar }: Props)
     setSalvando(true);
     setErro("");
     try {
-      const proximo = await excluirMensagemRapidaPendencia(item.id, catalogo.revisao);
+      const proximo = await excluirMensagemRapidaPendencia(item.id, catalogo.revisao, categoria);
       setCatalogo(proximo);
       if (editando?.id === item.id) setEditando(null);
     } catch (err) {
@@ -80,7 +86,7 @@ export function MensagensRapidasPendencia({ disabled = false, onEnviar }: Props)
       await onEnviar(item);
       setOpen(false);
     } catch (err) {
-      setErro(err instanceof Error ? err.message : "Não foi possível enviar a pendência.");
+      setErro(err instanceof Error ? err.message : `Não foi possível enviar ${nome}.`);
     } finally {
       setEnviandoId(null);
     }
@@ -89,9 +95,9 @@ export function MensagensRapidasPendencia({ disabled = false, onEnviar }: Props)
   return (
     <Dialog.Root open={open} onOpenChange={(v) => { setOpen(v); if (!v) { setEditando(null); setErro(""); } }}>
       <Dialog.Trigger asChild>
-        <button type="button" disabled={disabled} title="Mensagens rápidas de pendência" aria-label="Mensagens rápidas de pendência" className="px-2 py-1.5 border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-40">
-          <Zap className="w-3.5 h-3.5" aria-hidden="true" />
-          <span className="hidden sm:inline">Pendência</span>
+        <button type="button" disabled={disabled} title={`Mensagens rápidas de ${descricao}`} aria-label={`Mensagens rápidas de ${descricao}`} className={`chat-mensagem-rapida chat-mensagem-rapida-${categoria}`}>
+          <Icone className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{nome}</span>
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
@@ -100,8 +106,8 @@ export function MensagensRapidasPendencia({ disabled = false, onEnviar }: Props)
           <div className="simulacao-modal-head">
             <div className="min-w-0">
               <span className="simulacao-eyebrow">MESA DE OPERAÇÕES · ENVIO DIRETO</span>
-              <Dialog.Title className="text-lg font-bold mt-0.5">Mensagens rápidas de pendência</Dialog.Title>
-              <p className="simulacao-muted mt-1">Clique em um modelo para enviar o card de pendência diretamente no chat.</p>
+              <Dialog.Title className="text-lg font-bold mt-0.5">Mensagens rápidas de {descricao}</Dialog.Title>
+              <p className="simulacao-muted mt-1">Clique em um modelo para enviar o card de {descricao} diretamente no chat.</p>
             </div>
             <Dialog.Close asChild>
               <Button type="button" variant="ghost" size="icon" aria-label="Fechar mensagens rápidas"><X className="w-4 h-4" /></Button>
@@ -121,12 +127,12 @@ export function MensagensRapidasPendencia({ disabled = false, onEnviar }: Props)
               <form onSubmit={salvarModelo} className="simulacao-editor simulacao-campos space-y-3">
                 <h3>{editando.id ? "Editar mensagem rápida" : "Nova mensagem rápida"}</h3>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Título do card de pendência</label>
-                  <input type="text" required maxLength={LIMITE_TITULO_MENSAGEM_RAPIDA} placeholder="Ex.: Fatura incompleta" value={editando.titulo} onChange={(e) => setEditando({ ...editando, titulo: e.target.value })} />
+                  <label className="block text-xs font-semibold mb-1">Título do card de {descricao}</label>
+                  <input type="text" required maxLength={LIMITE_TITULO_MENSAGEM_RAPIDA} placeholder={followup ? "Título do acompanhamento" : "Ex.: Fatura incompleta"} value={editando.titulo} onChange={(e) => setEditando({ ...editando, titulo: e.target.value })} />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Texto da pendência</label>
-                  <textarea rows={3} required maxLength={LIMITE_TEXTO_MENSAGEM_RAPIDA} placeholder="Descreva exatamente o que o parceiro precisa corrigir ou anexar..." value={editando.texto} onChange={(e) => setEditando({ ...editando, texto: e.target.value })} />
+                  <label className="block text-xs font-semibold mb-1">Texto de {descricao}</label>
+                  <textarea rows={3} required maxLength={LIMITE_TEXTO_MENSAGEM_RAPIDA} placeholder={followup ? "Escreva a mensagem de acompanhamento para o parceiro..." : "Descreva exatamente o que o parceiro precisa corrigir ou anexar..."} value={editando.texto} onChange={(e) => setEditando({ ...editando, texto: e.target.value })} />
                 </div>
                 <div className="flex justify-end gap-2">
                   <Button type="button" variant="outline" size="sm" className="simulacao-button" disabled={salvando} onClick={() => { setEditando(null); setErro(""); }}>Cancelar</Button>
@@ -144,18 +150,18 @@ export function MensagensRapidasPendencia({ disabled = false, onEnviar }: Props)
                 <Loader2 className="w-4 h-4 animate-spin" /> Carregando modelos…
               </div>
             ) : catalogo.itens.length === 0 ? (
-              <p className="simulacao-muted text-center py-6">Nenhuma mensagem rápida cadastrada ainda. Crie a primeira acima para agilizar os avisos de pendência.</p>
+              <p className="simulacao-muted text-center py-6">Nenhuma mensagem rápida cadastrada ainda. Crie a primeira acima para agilizar os avisos de {descricao}.</p>
             ) : (
               <ul className="space-y-2.5">
                 {catalogo.itens.map(item => (
                   <li key={item.id} className="simulacao-editor flex items-start gap-3 justify-between">
                     <button type="button" disabled={!!enviandoId || salvando} onClick={() => disparar(item)} className="flex-1 min-w-0 text-left cursor-pointer disabled:opacity-50 group">
                       <div className="flex items-center gap-1.5 font-bold text-sm">
-                        <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" aria-hidden="true" />
+                        <Icone className={`w-4 h-4 shrink-0 chat-rapida-icone-${categoria}`} aria-hidden="true" />
                         <span className="truncate group-hover:underline">{item.titulo}</span>
                       </div>
                       <p className="simulacao-muted mt-1 whitespace-pre-wrap break-words">{item.texto}</p>
-                      <span className="inline-flex items-center gap-1 text-xs font-bold mt-2 text-amber-700">
+                      <span className={`inline-flex items-center gap-1 text-xs font-bold mt-2 chat-rapida-icone-${categoria}`}>
                         {enviandoId === item.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
                         {enviandoId === item.id ? "Enviando…" : "Clique para enviar agora"}
                       </span>
