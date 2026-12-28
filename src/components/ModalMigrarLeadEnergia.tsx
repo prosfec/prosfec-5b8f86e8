@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { ArrowRightLeft, RefreshCw, Search, UserCheck, X } from "lucide-react";
 import {
   parceirosElegiveisMigracaoEnergia,
@@ -51,7 +52,9 @@ export function ModalMigrarLeadEnergia({
 
   const semVinculo = !lead.parceiroId;
 
-  return (
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
     <div
       className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-4"
       onClick={() => !salvando && onClose()}
@@ -182,6 +185,7 @@ export function ModalMigrarLeadEnergia({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
