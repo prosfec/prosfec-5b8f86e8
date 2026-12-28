@@ -8,9 +8,11 @@ import { CardSolicitacaoCotacaoEnergia } from "./CardSolicitacaoCotacaoEnergia";
 import { CardFollowupMesaEnergia, CardPendenciaMesaEnergia, CardPropostaSelecionadaEnergia } from "./CardEventosChatEnergia";
 import { MensagensRapidasPendencia } from "./MensagensRapidasPendencia";
 import { ModalConfigReguaFollowup } from "./ModalConfigReguaFollowup";
+import { ModalMigrarLeadEnergia } from "./ModalMigrarLeadEnergia";
 import { ehSolicitacaoCotacaoSolar } from "../lib/solicitacaoCotacaoSolar";
 import { criarNotaFollowupMesa, criarNotaPendenciaMesa, ehFollowupMesaSolar, ehPendenciaMesaSolar, ehPropostaSelecionadaSolar, type CategoriaMensagemMesa, type MensagemRapidaPendencia } from "../lib/chatEventosEnergia";
 import { avaliarFollowupLead, configReguaFollowupInicial, registrarFollowupTratado, zerarFollowupEstado, type ConfigReguaFollowup, type MotivoFollowupSolar } from "../lib/reguaFollowupEnergia";
+import { montarPayloadMigracaoLeadEnergia, podeMigrarLeadEnergia, type ParceiroMigracaoEnergia } from "../lib/migracaoLeadEnergia";
 import { carregarConfigReguaFollowup } from "../lib/reguaFollowupFirestore";
 import { Button } from "./ui/button";
 import { calcularComissaoEnergia, numeroUsina, ROTULO_CICLO, BONUS_REDE_PCT } from "../lib/comissoesEnergia";
@@ -93,6 +95,7 @@ import {
   UserPlus,
   Sparkles,
   Key,
+  ArrowRightLeft,
   Lock,
   Send,
   SlidersHorizontal,
@@ -518,6 +521,8 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
   const [simulacaoEnergiaLeadId, setSimulacaoEnergiaLeadId] = useState<string | null>(null);
   const [fichaEnergiaLeadId, setFichaEnergiaLeadId] = useState<string | null>(null);
   const [detalheEnergiaLeadId, setDetalheEnergiaLeadId] = useState<string | null>(null);
+  const [migrandoEnergiaLeadId, setMigrandoEnergiaLeadId] = useState<string | null>(null);
+  const [migrandoEnergiaSalvando, setMigrandoEnergiaSalvando] = useState(false);
   const [energiaFechamentoFatura, setEnergiaFechamentoFatura] = useState<string>("");
   const [energiaFechamentoComissao, setEnergiaFechamentoComissao] = useState<string>("");
   const [energiaFechamentoEmpresas, setEnergiaFechamentoEmpresas] = useState<string[]>([]);
@@ -3420,6 +3425,55 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
     }
   };
 
+  const handleMigrarLeadEnergia = async (lead: any, destino: ParceiroMigracaoEnergia) => {
+    if (!podeMigrarLeadEnergia(lead, userRole)) {
+      toast.error("Somente o ADM pode migrar leads que ainda não foram concluídos.");
+      return;
+    }
+    setMigrandoEnergiaSalvando(true);
+    try {
+      const { campos, nota } = montarPayloadMigracaoLeadEnergia({
+        lead,
+        destino,
+        userRole,
+        migradoPor: auth.currentUser?.email || "Administrador",
+      });
+      await updateDoc(doc(db, "leads_energia", lead.id), {
+        ...campos,
+        anotacoes: arrayUnion(nota),
+      });
+      setLeadsEnergia((prev) =>
+        prev.map((l: any) =>
+          l.id === lead.id
+            ? {
+                ...l,
+                ...campos,
+                anotacoes: [...(Array.isArray(l.anotacoes) ? l.anotacoes : []), nota],
+              }
+            : l,
+        ),
+      );
+      try {
+        await createNotification(
+          destino.id,
+          "parceiro",
+          "Lead de Energia Direcionado",
+          `O Administrador direcionou o lead de energia "${lead.nomeEmpresa || "Lead solar"}" para a sua carteira de atendimento.`,
+          "info",
+        );
+      } catch (notifErr) {
+        console.warn("Não foi possível notificar o parceiro sobre a migração:", notifErr);
+      }
+      setMigrandoEnergiaLeadId(null);
+      toast.success(`Lead migrado para ${destino.nome}.`);
+    } catch (error: any) {
+      console.error("Erro ao migrar lead de energia:", error);
+      toast.error(error?.message || "Não foi possível migrar o lead.");
+    } finally {
+      setMigrandoEnergiaSalvando(false);
+    }
+  };
+
   // Liquidação direta pela Mesa, separada por ciclo e sem depender de solicitação.
   const handleLiquidarCicloEnergia = async (parceiroId: string, parceiroNome: string, ciclo: CicloSolar, tipo: TipoComissaoSolar = "vendas") => {
     if (userRole === "contador") {
@@ -5348,12 +5402,34 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
 
                             {/* Parceiro indicador */}
                             <div className="bg-indigo-50 border border-indigo-100 rounded-xl p-2.5 text-[11px]">
-                              <p className="text-[9px] font-black text-indigo-400 uppercase tracking-wide mb-0.5">Afiliado indicador</p>
-                              <p className="font-extrabold text-indigo-800">{lead.parceiroNome || "Não informado"}</p>
-                              {lead.parceiroEmail && <p className="text-indigo-600 font-medium">{lead.parceiroEmail}</p>}
-                              <p className="text-indigo-500/80 font-semibold">
-                                Indicado em {lead.criadoEm ? new Date(lead.criadoEm).toLocaleString("pt-BR") : "-"}
-                              </p>
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="text-[9px] font-black text-indigo-400 uppercase tracking-wide mb-0.5">Afiliado indicador</p>
+                                  <p className="font-extrabold text-indigo-800 truncate">{lead.parceiroNome || "Sem parceiro vinculado"}</p>
+                                  {lead.parceiroEmail && <p className="text-indigo-600 font-medium truncate">{lead.parceiroEmail}</p>}
+                                  <p className="text-indigo-500/80 font-semibold">
+                                    Indicado em {lead.criadoEm ? new Date(lead.criadoEm).toLocaleString("pt-BR") : "-"}
+                                  </p>
+                                </div>
+                                {podeMigrarLeadEnergia(lead, userRole) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setMigrandoEnergiaLeadId(lead.id)}
+                                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-extrabold shadow-xs cursor-pointer"
+                                  >
+                                    <ArrowRightLeft className="w-3 h-3" />
+                                    {lead.parceiroId ? "Migrar parceiro" : "Vincular parceiro"}
+                                  </button>
+                                )}
+                              </div>
+                              {Array.isArray(lead.historicoMigracoes) && lead.historicoMigracoes.length > 0 && (() => {
+                                const ultima = lead.historicoMigracoes[lead.historicoMigracoes.length - 1];
+                                return (
+                                  <p className="mt-1.5 pt-1.5 border-t border-indigo-200/70 text-[10px] font-semibold text-indigo-700">
+                                    Última migração: {ultima.deParceiroNome} → {ultima.paraParceiroNome} ({new Date(ultima.migradoEm).toLocaleDateString("pt-BR")})
+                                  </p>
+                                );
+                              })()}
                             </div>
 
                             {/* Fechamento financeiro registrado */}
@@ -5636,6 +5712,15 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                               </LeadEnergiaDetalheModal>
                             )}
                             {simulacaoEnergiaLeadId === lead.id && <ModalCriarSimulacaoEnergia lead={lead} onClose={() => setSimulacaoEnergiaLeadId(null)} onUpdated={u => { setLeadsEnergia(prev => prev.map(l => l.id === lead.id ? { ...l, ...u } : l)); toast.success("Simulações enviadas ao assessor."); }} />}
+                            {migrandoEnergiaLeadId === lead.id && podeMigrarLeadEnergia(lead, userRole) && (
+                              <ModalMigrarLeadEnergia
+                                lead={lead}
+                                parceiros={partners}
+                                salvando={migrandoEnergiaSalvando}
+                                onClose={() => setMigrandoEnergiaLeadId(null)}
+                                onConfirm={(destino) => handleMigrarLeadEnergia(lead, destino)}
+                              />
+                            )}
                           </React.Fragment>
                         );
                       })}
