@@ -3125,6 +3125,13 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
     setEnergiaFechamentoBonus(calculoFechamento.bonusRede > 0 ? calculoFechamento.bonusRede.toFixed(2).replace(".", ",") : "");
   }, [calculoFechamento?.base, calculoFechamento?.comissaoVendedor, calculoFechamento?.bonusRede]);
 
+  useEffect(() => {
+    if (activeTab !== "leads_energia" || energiaSubTab !== "kanban") return;
+    setAgoraFollowup(new Date());
+    const id = window.setInterval(() => setAgoraFollowup(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, [activeTab, energiaSubTab]);
+
   if (checkingSession) {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center gap-4 font-sans">
@@ -3651,13 +3658,6 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
       setEnergiaSavingId(null);
     }
   };
-
-  useEffect(() => {
-    if (activeTab !== "leads_energia" || energiaSubTab !== "kanban") return;
-    setAgoraFollowup(new Date());
-    const id = window.setInterval(() => setAgoraFollowup(new Date()), 60_000);
-    return () => window.clearInterval(id);
-  }, [activeTab, energiaSubTab]);
 
   const filteredLeadsEnergia = leadsEnergia.filter((l: any) => {
     const statusOk = energiaStatusFilter === "todos" || (l.status || "novo") === energiaStatusFilter;
