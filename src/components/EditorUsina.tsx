@@ -87,7 +87,7 @@ export default function EditorUsina({ inicial, salvando, erro, onClose, onSave }
               <CampoOpcional rotulo="24 meses de fidelidade (%)" valor={f.f24} onChange={v => fidelidade(i, j, "f24", v)} />
               <Campo rotulo="Desconto máximo (%)" numero valor={f.maximo} onChange={v => faixa(i, j, { maximo: num(v) })} />
               <Campo rotulo="Detalhe do desconto" valor={f.detalhe} max={1000} onChange={detalhe => faixa(i, j, { detalhe })} />
-            </div>{a.faixas.length > 1 && <Button type="button" variant="ghost" size="sm" onClick={() => { const fs = a.faixas.filter((_, n) => n !== j).map(f => ({ ...f })); const ultima = fs[fs.length - 1]; if (ultima) ultima.ate = null; atendimento(i, { faixas: fs.map((f, n) => ({ ...f, de: n === 0 ? 0 : fs[n - 1]?.ate ?? 0 })) }); }}><Trash2 />Remover faixa de desconto</Button>}</div>)}
+            </div>{a.faixas.length > 1 && <Button type="button" variant="ghost" size="sm" onClick={() => { const fs = a.faixas.filter((_, n) => n !== j).map(f => ({ ...f })); const ultima = fs[fs.length - 1]; if (ultima) ultima.ate = null; const minimo = a.faixas[0]?.de ?? 0; atendimento(i, { faixas: fs.map((f, n) => ({ ...f, de: n === 0 ? minimo : fs[n - 1]?.ate ?? minimo })) }); }}><Trash2 />Remover faixa de desconto</Button>}</div>)}
             <Button type="button" variant="outline" size="sm" onClick={() => { const fs = a.faixas.map(f => ({ ...f })); const ultima = fs[fs.length - 1]; if (!ultima) return; ultima.ate = ultima.de + 1000; fs.push({ ...ultima, de: ultima.ate, ate: null }); atendimento(i, { faixas: fs }); }}><Plus />Adicionar faixa de consumo</Button>
           </details>)}
           </section>

@@ -40,6 +40,8 @@ export interface ConfigUsina {
   aceitaPlaca: boolean; excedenteMinimo: number; fatura: string; mensalidade: string;
   serasa: string; tarifa: "com" | "sem"; regras: string;
   comissao: ComissaoUsina; atendimentos: AtendimentoUsina[]; versaoDescontos?: 2;
+  /** Marks a plant already aligned with the official conditions sheet, so later admin edits are never overwritten. */
+  versaoCondicoes?: 1;
 }
 export interface CatalogoUsinas { versao: 1; revisao: number; usinas: ConfigUsina[] }
 
@@ -58,6 +60,7 @@ export function catalogoInicial(): CatalogoUsinas {
         ciclo: numero === 120 ? "mensal_25" : "semanal",
       },
       ...(numero === 121 ? { versaoDescontos: 2 as const } : {}),
+      versaoCondicoes: 1 as const,
       atendimentos: numero === 121 ? atendimentosUsina121() : DISTRIBUIDORAS.flatMap(d => {
         if (!u.desconto(d.id, 0)) return [];
         const faixas: FaixaDesconto[] = [];
@@ -72,6 +75,41 @@ export function catalogoInicial(): CatalogoUsinas {
         return [{ distribuidora: d.id, disponibilidade: u.disponibilidade?.[d.id] ?? null, faixas }];
       }),
     };
+  }) };
+}
+
+/** Distributors kept exactly as saved when the official sheet is applied: the owner decided nothing is removed from these plants. */
+const DISTRIBUIDORAS_PRESERVADAS: Record<string, DistribuidoraId[]> = { "120": ["energisa-ms", "enel-rj"] };
+
+/**
+ * Applies the official conditions sheet once to a saved catalog. Commission, cycle, status, name and any
+ * distributor outside the sheet stay as saved; the marker keeps later admin edits from being overwritten.
+ */
+export function atualizarCondicoesOficiais(c: CatalogoUsinas): CatalogoUsinas {
+  const oficiais = new Map(catalogoInicial().usinas.map(u => [u.id, u]));
+  return { ...c, usinas: c.usinas.map(u => {
+    const o = oficiais.get(u.id);
+    if (!o || u.versaoCondicoes === 1) return u;
+    const marcada = { ...u, versaoCondicoes: 1 as const };
+    if (u.id === "26") return { ...marcada, regras: u.regras.replaceAll("BM Energia", "Prosfec Energy") };
+    if (!["28", "102", "120", "121"].includes(u.id)) return marcada;
+    const preservadas = DISTRIBUIDORAS_PRESERVADAS[u.id] ?? [];
+    const salvos = new Map(u.atendimentos.map(a => [a.distribuidora, a]));
+    const naPlanilha = new Set(o.atendimentos.map(a => a.distribuidora));
+    const atendimentos = [
+      ...o.atendimentos.flatMap(a => {
+        const salvo = salvos.get(a.distribuidora);
+        if (preservadas.includes(a.distribuidora)) return salvo ? [salvo] : [];
+        return [{ ...a, disponibilidade: salvo?.disponibilidade ?? a.disponibilidade }];
+      }),
+      ...u.atendimentos.filter(a => !naPlanilha.has(a.distribuidora)),
+    ];
+    if (u.id === "120") return { ...marcada, atendimentos, serasa: o.serasa, regras: o.regras };
+    if (u.id === "121") return {
+      ...marcada, atendimentos, consumoMinimo: o.consumoMinimo, aceitaPlaca: o.aceitaPlaca, excedenteMinimo: o.excedenteMinimo,
+      fatura: o.fatura, serasa: o.serasa, tarifa: o.tarifa, regras: o.regras,
+    };
+    return { ...marcada, atendimentos };
   }) };
 }
 
@@ -110,6 +148,7 @@ export function validarCatalogo(c: CatalogoUsinas): void {
     if (u.comissao.criterio !== undefined && !["kwh", "reais"].includes(u.comissao.criterio)) erro("Critério de comissão inválido.");
     if (u.comissao.versaoModelo !== undefined && u.comissao.versaoModelo !== 2) erro("Versão de comissão inválida.");
     if (u.versaoDescontos !== undefined && u.versaoDescontos !== 2) erro("Versão de descontos inválida.");
+    if (u.versaoCondicoes !== undefined && u.versaoCondicoes !== 1) erro("Versão das condições inválida.");
     numero(u.comissao.minimo ?? 0, "Mínimo da comissão");
     numero(u.comissao.antecipacaoPct ?? 0, "Antecipação (%)", 100);
     numero(u.comissao.recorrenciaPct ?? 0, "Recorrência (%)", 100);

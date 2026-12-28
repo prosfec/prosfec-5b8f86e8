@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DISTRIBUIDORAS, recomendarUsinas } from "./catalogoUsinas";
 import { calcularComissaoEnergia } from "./comissoesEnergia";
-import { atualizarModeloComissao121, atualizarUsina, catalogoInicial, usinasDoCatalogo, validarCatalogo } from "./configuracaoUsinas";
+import { atualizarCondicoesOficiais, atualizarModeloComissao121, atualizarUsina, catalogoInicial, usinasDoCatalogo, validarCatalogo } from "./configuracaoUsinas";
 
 describe("catálogo editável de usinas", () => {
   it("preserva as sete usinas, todos os descontos, limites e condições do catálogo atual", () => {
@@ -111,5 +111,66 @@ describe("descontos por fidelidade configuráveis", () => {
     expect(atualizado?.atendimentos.map(a => a.distribuidora).sort()).toEqual(["copel", "cpfl-paulista", "enel-rj", "equatorial-go", "equatorial-ma", "light", "neoenergia-elektro"]);
     const editado = { ...c, usinas: c.usinas.map(x => x.id === "121" ? { ...x, atendimentos: [] } : x) };
     expect(atualizarModeloComissao121(editado).usinas.find(x => x.id === "121")?.atendimentos).toEqual([]);
+  });
+});
+
+describe("aplicação do informativo oficial no catálogo já salvo", () => {
+  // Catalog as saved before the official sheet: old terms, own commissions and no marker.
+  const salvoAntigo = () => {
+    const c = catalogoInicial();
+    return { ...c, revisao: 7, usinas: c.usinas.map(u => {
+      const { versaoCondicoes: _v, ...semMarca } = u;
+      if (u.id === "120") return { ...semMarca, serasa: "Análise de crédito Serasa", comissao: { ...u.comissao, pct: 27 }, ativa: false, atendimentos: u.atendimentos.filter(a => a.distribuidora !== "neoenergia-pe").map(a =>
+        a.distribuidora === "equatorial-go" ? { ...a, disponibilidade: "Baixa" as const, faixas: [{ de: 0, ate: null, pct: 25, maximo: 25, detalhe: "Antigo" }] }
+          : a.distribuidora === "energisa-ms" ? { ...a, faixas: [{ de: 0, ate: null, pct: 26, maximo: 26, detalhe: "Ajuste do ADM" }] }
+            : a.distribuidora === "celesc" ? { ...a, faixas: [{ de: 0, ate: null, pct: 15, maximo: 15, detalhe: "Antigo" }] } : a) };
+      if (u.id === "121") return { ...semMarca, consumoMinimo: 200, aceitaPlaca: false, excedenteMinimo: 0, tarifa: "com" as const, serasa: "Consulta Serasa/SPC e análise jurídica", fatura: "Fatura única sem portabilidade", regras: "Regras antigas da 28" };
+      if (u.id === "26") return { ...semMarca, regras: "Onboarding com duas ligações (usina e BM Energia)." };
+      if (u.id === "25") return { ...semMarca, regras: "Texto ajustado pelo ADM" };
+      if (u.id === "28") return { ...semMarca, atendimentos: [...u.atendimentos.map(a => a.distribuidora === "equatorial-go" ? { ...a, faixas: [{ de: 0, ate: null, pct: 20, maximo: 30, detalhe: "Antigo" }] } : a), { distribuidora: "light" as const, disponibilidade: null, faixas: [{ de: 0, ate: null, pct: 11, maximo: 11, detalhe: "Incluída pelo ADM" }] }] };
+      return semMarca;
+    }) };
+  };
+  const de = (c: ReturnType<typeof atualizarCondicoesOficiais>, id: string) => { const u = c.usinas.find(x => x.id === id); if (!u) throw new Error("Usina ausente"); return u; };
+  const pct = (u: ReturnType<typeof de>, d: string) => u.atendimentos.find(a => a.distribuidora === d)?.faixas.map(f => f.pct);
+
+  it("atualiza regras e descontos e continua válido para salvar", () => {
+    const c = atualizarCondicoesOficiais(salvoAntigo());
+    expect(() => validarCatalogo(c)).not.toThrow();
+    expect(c.revisao).toBe(7);
+    expect(de(c, "121")).toMatchObject({ consumoMinimo: 250, aceitaPlaca: true, excedenteMinimo: 200, tarifa: "sem", serasa: "Não consulta Serasa", fatura: "Fatura única ou duas faturas" });
+    expect(de(c, "120").serasa).toBe("Não consulta Serasa");
+    expect(pct(de(c, "120"), "equatorial-go")).toEqual([15]);
+    expect(pct(de(c, "120"), "neoenergia-pe")).toEqual([15]);
+    expect(pct(de(c, "28"), "equatorial-go")).toEqual([29, 29, 32]);
+    expect(de(c, "26").regras).toBe("Onboarding com duas ligações (usina e Prosfec Energy).");
+    expect(c.usinas.every(u => u.versaoCondicoes === 1)).toBe(true);
+  });
+  it("não remove nada da 120 nem da 28 e preserva comissão, ciclo, status e disponibilidade salvos", () => {
+    const c = atualizarCondicoesOficiais(salvoAntigo());
+    expect(pct(de(c, "120"), "energisa-ms")).toEqual([26]);
+    expect(pct(de(c, "120"), "enel-rj")).toEqual([15]);
+    expect(de(c, "120").atendimentos).toHaveLength(21);
+    expect(de(c, "120")).toMatchObject({ ativa: false, comissao: { pct: 27, ciclo: "mensal_25" } });
+    expect(de(c, "120").atendimentos.find(a => a.distribuidora === "equatorial-go")?.disponibilidade).toBe("Baixa");
+    expect(pct(de(c, "28"), "light")).toEqual([11]);
+    expect(de(c, "121").comissao).toEqual(catalogoInicial().usinas.find(u => u.id === "121")?.comissao);
+    expect(de(c, "25").regras).toBe("Texto ajustado pelo ADM");
+  });
+  it("aplica uma única vez: edições do ADM feitas depois não são sobrescritas e usinas novas ficam intactas", () => {
+    const c = atualizarCondicoesOficiais(salvoAntigo());
+    const u120 = de(c, "120");
+    const editado = atualizarUsina(c, { ...u120, serasa: "Consulta interna", atendimentos: u120.atendimentos.filter(a => a.distribuidora !== "enel-rj") });
+    const nova = { ...structuredClone(de(c, "25")), id: "uuid-nova", nome: "Usina 130", regras: "BM Energia" };
+    const { versaoCondicoes: _v, ...novaSemMarca } = nova;
+    const relido = atualizarCondicoesOficiais(JSON.parse(JSON.stringify(atualizarUsina(editado, novaSemMarca))));
+    expect(de(relido, "120").serasa).toBe("Consulta interna");
+    expect(de(relido, "120").atendimentos.some(a => a.distribuidora === "enel-rj")).toBe(false);
+    expect(de(relido, "uuid-nova")).toMatchObject({ regras: "BM Energia" });
+    expect(de(relido, "uuid-nova").versaoCondicoes).toBeUndefined();
+  });
+  it("catálogo novo já nasce igual ao informativo", () => {
+    const c = catalogoInicial();
+    expect(atualizarCondicoesOficiais(c)).toEqual(c);
   });
 });

@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Atualizar regras e descontos das 7 usinas pelo informativo oficial (PDF), no padrão e no catálogo já salvo, mantendo Energisa MS e Enel RJ na 120, comissões e ciclos
+- [x] Testar catálogo novo, catálogo antigo salvo e catálogo editado depois (198 testes)
+- [ ] Conferir a aba Usinas e uma recomendação na Mesa com a conta ADM real — sem sessão Firebase disponível
+
 - [x] Minha Rede: janela Comissões e Ciclos da Rede com saque do bônus de 5% por ciclo e liquidação ADM separada
 - [x] Testar calendário do bônus de rede (187 testes) e a janela isolada no computador/celular
 - [ ] Publicar as regras Firebase com o saque do bônus de rede — ação do usuário no Console; não exercitadas no emulador
