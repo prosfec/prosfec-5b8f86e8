@@ -23,16 +23,17 @@ describe("modelos separados de follow-up (Firestore simulado)", () => {
     expect(criado.revisao).toBe(1);
     expect((await carregarMensagensRapidasPendencia("followup")).itens).toEqual(criado.itens);
     const editado = await salvarMensagemRapidaPendencia({ id: "f1", titulo: "Acompanhamento", texto: "Podemos prosseguir?" }, 1, "followup");
-    expect(editado.itens).toEqual([{ id: "f1", titulo: "Acompanhamento", texto: "Podemos prosseguir?" }]);
+    expect(editado.itens.find(i => i.id === "f1")).toEqual({ id: "f1", titulo: "Acompanhamento", texto: "Podemos prosseguir?" });
     const excluido = await excluirMensagemRapidaPendencia("f1", 2, "followup");
-    expect(excluido.itens).toEqual([]);
+    expect(excluido.itens.some(i => i.id === "f1")).toBe(false);
+    expect(excluido.itens).toHaveLength(5);
     expect(await carregarMensagensRapidasPendencia()).toEqual(pendencias);
   });
   it("recusa edição desatualizada sem sobrescrever outro ADM", async () => {
     await salvarMensagemRapidaPendencia({ id: "f1", titulo: "Retorno", texto: "Retorne." }, 0, "followup");
     await expect(salvarMensagemRapidaPendencia({ id: "f1", titulo: "Alterado", texto: "Outra mensagem" }, 0, "followup")).rejects.toThrow("Outro administrador");
     await expect(excluirMensagemRapidaPendencia("f1", 0, "followup")).rejects.toThrow("Outro administrador");
-    expect((await carregarMensagensRapidasPendencia("followup")).itens[0]?.titulo).toBe("Retorno");
+    expect((await carregarMensagensRapidasPendencia("followup")).itens.find(i => i.id === "f1")?.titulo).toBe("Retorno");
   });
   it("não grava modelos sem sessão", async () => {
     mocks.user = null;

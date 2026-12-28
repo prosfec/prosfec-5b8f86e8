@@ -7,8 +7,11 @@ import { CardPropostasChatEnergia } from "./CardPropostasChatEnergia";
 import { CardSolicitacaoCotacaoEnergia } from "./CardSolicitacaoCotacaoEnergia";
 import { CardFollowupMesaEnergia, CardPendenciaMesaEnergia, CardPropostaSelecionadaEnergia } from "./CardEventosChatEnergia";
 import { MensagensRapidasPendencia } from "./MensagensRapidasPendencia";
+import { ModalConfigReguaFollowup } from "./ModalConfigReguaFollowup";
 import { ehSolicitacaoCotacaoSolar } from "../lib/solicitacaoCotacaoSolar";
 import { criarNotaFollowupMesa, criarNotaPendenciaMesa, ehFollowupMesaSolar, ehPendenciaMesaSolar, ehPropostaSelecionadaSolar, type CategoriaMensagemMesa, type MensagemRapidaPendencia } from "../lib/chatEventosEnergia";
+import { avaliarFollowupLead, configReguaFollowupInicial, registrarFollowupTratado, zerarFollowupEstado, type ConfigReguaFollowup, type MotivoFollowupSolar } from "../lib/reguaFollowupEnergia";
+import { carregarConfigReguaFollowup } from "../lib/reguaFollowupFirestore";
 import { Button } from "./ui/button";
 import { calcularComissaoEnergia, numeroUsina, ROTULO_CICLO, BONUS_REDE_PCT } from "../lib/comissoesEnergia";
 import AdminUsinasTab from "./AdminUsinasTab";
@@ -499,6 +502,8 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
 
   // ⚡ Leads Energia Solar (coleção leads_energia — esteira isolada do crédito)
   const [leadsEnergia, setLeadsEnergia] = useState<any[]>([]);
+  const [configReguaFollowup, setConfigReguaFollowup] = useState<ConfigReguaFollowup>(configReguaFollowupInicial);
+  const [agoraFollowup, setAgoraFollowup] = useState<Date>(() => new Date());
   const [energiaStatusFilter, setEnergiaStatusFilter] = useState<"todos" | "novo" | "atendimento" | "concluido" | "arquivado">("todos");
   const [energiaSubTab, setEnergiaSubTab] = useState<"kanban" | "ciclo" | "ranking">("kanban");
   const [energiaNotaDraft, setEnergiaNotaDraft] = useState<Record<string, string>>({});
@@ -1758,6 +1763,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
         const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         list.sort((a: any, b: any) => new Date(b.criadoEm || 0).getTime() - new Date(a.criadoEm || 0).getTime());
         setLeadsEnergia(list);
+        carregarConfigReguaFollowup().then(setConfigReguaFollowup).catch(err => console.warn("Could not load regua followup:", err));
       } catch (errEnergia) {
         console.warn("Could not load leads_energia:", errEnergia);
         setLeadsEnergia([]);
@@ -3321,6 +3327,8 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
       const novasNotas = [...(Array.isArray(alvo?.anotacoes) ? alvo.anotacoes : []), notaAutomatica];
       const payload: any = {
         status: novoStatus,
+        statusAtualizadoEm: agora,
+        followupEstado: zerarFollowupEstado(),
         anotacoes: arrayUnion(notaAutomatica),
         atualizadoEm: agora,
         ultimaMovimentacaoMesaEm: agora,
@@ -3529,7 +3537,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
           ultimaMovimentacaoMesaEm: agora,
           ultimaMovimentacaoMesaTexto: destino ? notaStatus.texto : "Nova anotação da Mesa PROSFEC",
           vistoPeloAdmEm: agora,
-          ...(destino ? { status: destino } : {})
+          ...(destino ? { status: destino, statusAtualizadoEm: agora, followupEstado: zerarFollowupEstado() } : {})
         });
         return destino;
       });
@@ -3539,7 +3547,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
         ...(novoStatus ? [notaStatus] : [])
       ];
       setLeadsEnergia(prev => prev.map((l: any) =>
-        l.id === leadId ? { ...l, anotacoes: novasNotas, atualizadoEm: agora, ultimaMovimentacaoMesaEm: agora, vistoPeloAdmEm: agora, ...(novoStatus ? { status: novoStatus, ultimaMovimentacaoMesaTexto: notaStatus.texto } : {}) } : l
+        l.id === leadId ? { ...l, anotacoes: novasNotas, atualizadoEm: agora, ultimaMovimentacaoMesaEm: agora, vistoPeloAdmEm: agora, ...(novoStatus ? { status: novoStatus, statusAtualizadoEm: agora, followupEstado: zerarFollowupEstado(), ultimaMovimentacaoMesaTexto: notaStatus.texto } : {}) } : l
       ));
       setEnergiaNotaDraft(prev => ({ ...prev, [leadId]: "" }));
       setEnergiaAnexoDraft(prev => ({ ...prev, [leadId]: null }));
@@ -3568,10 +3576,10 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
         const r = doc(db, "leads_energia", leadId);
         const snap = await tx.get(r);
         if (!snap.exists()) throw new Error("Lead não encontrado.");
-        tx.update(r, { anotacoes: [], ultimaMovimentacaoParceiroEm: null, vistoPeloAdmEm: agora });
+        tx.update(r, { anotacoes: [], ultimaMovimentacaoParceiroEm: null, vistoPeloAdmEm: agora, followupEstado: zerarFollowupEstado() });
       });
       setLeadsEnergia(prev => prev.map((l: any) => l.id === leadId
-        ? { ...l, anotacoes: [], ultimaMovimentacaoParceiroEm: null, vistoPeloAdmEm: agora }
+        ? { ...l, anotacoes: [], ultimaMovimentacaoParceiroEm: null, vistoPeloAdmEm: agora, followupEstado: zerarFollowupEstado() }
         : l));
     } catch (error) {
       console.error("Erro ao limpar histórico:", error);
@@ -3588,19 +3596,28 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
       const agora = new Date().toISOString();
       const novaNota = categoria === "followup" ? criarNotaFollowupMesa(item, agora) : criarNotaPendenciaMesa(item, agora);
       const leadRef = doc(db, "leads_energia", leadId);
-      await runTransaction(db, async tx => {
+      const novoFollowupEstado = await runTransaction(db, async tx => {
         const snap = await tx.get(leadRef);
         if (!snap.exists()) throw new Error("Lead de energia não encontrado.");
+        const atual = snap.data() as any;
+        let proxFollowup: any = undefined;
+        if (categoria === "followup") {
+          const av = avaliarFollowupLead(atual, new Date(agora), configReguaFollowup);
+          const motivo = av.motivo || (item.motivoFollowup as MotivoFollowupSolar | undefined) || null;
+          proxFollowup = registrarFollowupTratado(atual?.followupEstado, motivo, av.ancoraEm, new Date(agora));
+        }
         tx.update(leadRef, {
           anotacoes: arrayUnion(novaNota),
           atualizadoEm: agora,
           ultimaMovimentacaoMesaEm: agora,
           ultimaMovimentacaoMesaTexto: `${nome}: ${novaNota.titulo}`,
           vistoPeloAdmEm: agora,
+          ...(proxFollowup ? { followupEstado: proxFollowup } : {}),
         });
+        return proxFollowup;
       });
       setLeadsEnergia(prev => prev.map((l: any) => l.id === leadId
-        ? { ...l, anotacoes: [...(Array.isArray(l.anotacoes) ? l.anotacoes : []), novaNota], atualizadoEm: agora, ultimaMovimentacaoMesaEm: agora, ultimaMovimentacaoMesaTexto: `${nome}: ${novaNota.titulo}`, vistoPeloAdmEm: agora }
+        ? { ...l, anotacoes: [...(Array.isArray(l.anotacoes) ? l.anotacoes : []), novaNota], atualizadoEm: agora, ultimaMovimentacaoMesaEm: agora, ultimaMovimentacaoMesaTexto: `${nome}: ${novaNota.titulo}`, vistoPeloAdmEm: agora, ...(novoFollowupEstado ? { followupEstado: novoFollowupEstado } : {}) }
         : l));
       toast.success(`${nome} enviado ao parceiro.`);
     } catch (error) {
@@ -3611,6 +3628,36 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
       setEnergiaSavingId(null);
     }
   };
+
+  const handleMarcarFollowupTratado = async (leadId: string, motivo: MotivoFollowupSolar | null, ancoraEm: string | null) => {
+    setEnergiaSavingId(leadId);
+    try {
+      const agoraDate = new Date();
+      const agora = agoraDate.toISOString();
+      const leadRef = doc(db, "leads_energia", leadId);
+      const novoEstado = await runTransaction(db, async tx => {
+        const snap = await tx.get(leadRef);
+        if (!snap.exists()) throw new Error("Lead de energia não encontrado.");
+        const proximo = registrarFollowupTratado(snap.data()?.followupEstado, motivo, ancoraEm, agoraDate);
+        tx.update(leadRef, { followupEstado: proximo, atualizadoEm: agora });
+        return proximo;
+      });
+      setLeadsEnergia(prev => prev.map((l: any) => l.id === leadId ? { ...l, followupEstado: novoEstado, atualizadoEm: agora } : l));
+      toast.success("Follow-up marcado como tratado.");
+    } catch (error) {
+      console.error("Erro ao marcar follow-up como tratado:", error);
+      toast.error("Não foi possível atualizar o follow-up.");
+    } finally {
+      setEnergiaSavingId(null);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab !== "leads_energia" || energiaSubTab !== "kanban") return;
+    setAgoraFollowup(new Date());
+    const id = window.setInterval(() => setAgoraFollowup(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, [activeTab, energiaSubTab]);
 
   const filteredLeadsEnergia = leadsEnergia.filter((l: any) => {
     const statusOk = energiaStatusFilter === "todos" || (l.status || "novo") === energiaStatusFilter;
@@ -5163,6 +5210,11 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                         <option key={uf} value={uf}>{uf}</option>
                       ))}
                     </select>
+                    <ModalConfigReguaFollowup
+                      config={configReguaFollowup}
+                      podeEditar={userRole === "admin"}
+                      onSaved={setConfigReguaFollowup}
+                    />
                   </div>
 
 
@@ -5192,6 +5244,13 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                           const pa = energiaNovidadeParceiro(a), pb = energiaNovidadeParceiro(b);
                           if (pa !== pb) return pa ? -1 : 1;
                           if (pa && pb) return new Date(b.ultimaMovimentacaoParceiroEm).getTime() - new Date(a.ultimaMovimentacaoParceiroEm).getTime();
+                          const fa = avaliarFollowupLead(a, agoraFollowup, configReguaFollowup);
+                          const fb = avaliarFollowupLead(b, agoraFollowup, configReguaFollowup);
+                          if (fa.bolinhaAzul !== fb.bolinhaAzul) return fa.bolinhaAzul ? -1 : 1;
+                          if (fa.bolinhaAzul && fb.bolinhaAzul) {
+                            if (fa.prioridade !== fb.prioridade) return fa.prioridade - fb.prioridade;
+                            return fa.vencidoDesdeMs - fb.vencidoDesdeMs;
+                          }
                           return 0;
                         });
                         return (
@@ -5211,6 +5270,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                         const status = lead.status || "novo";
                         const notas = Array.isArray(lead.anotacoes) ? lead.anotacoes : [];
                         const socios = lead.cnpjDetails?.socios || [];
+                        const followupLead = avaliarFollowupLead(lead, agoraFollowup, configReguaFollowup);
                         const cardCompleto = (
                           <div key={lead.id} className="lead-dossie grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
                             <div className="space-y-3 min-w-0">
@@ -5459,10 +5519,18 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                 {lead.propostaEnergiaEscolhida && <p className="simulacao-muted mb-2">Proposta escolhida: {lead.propostaEnergiaEscolhida.empresa}</p>}
                               </div>
                               <div className="chat-op-head">
-                                <p className="flex items-center gap-1.5">
+                                <p className="flex items-center gap-1.5 flex-wrap">
                                   Chat operacional
                                   {energiaNovidadeParceiro(lead) && (
                                     <button type="button" onClick={() => marcarEnergiaVistoAdm(lead)} title="Marcar como lida" className="chat-op-nova">Nova · marcar lida</button>
+                                  )}
+                                  {!energiaNovidadeParceiro(lead) && followupLead.bolinhaAzul && followupLead.rotulo && (
+                                    <button type="button" disabled={energiaSavingId === lead.id} onClick={() => handleMarcarFollowupTratado(lead.id, followupLead.motivo, followupLead.ancoraEm)} title={followupLead.rotulo} className="chat-op-followup">
+                                      {followupLead.rotulo} · marcar tratado
+                                    </button>
+                                  )}
+                                  {!energiaNovidadeParceiro(lead) && !followupLead.bolinhaAzul && followupLead.esgotado && followupLead.rotuloEsgotado && (
+                                    <span className="chat-op-esgotado">{followupLead.rotuloEsgotado}</span>
                                   )}
                                 </p>
                                 {notas.length > 0 && (
@@ -5527,7 +5595,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                 <button type="button" title="Enviar link de assinatura de contrato" onClick={() => setEnergiaLinkDraft(prev => ({ ...prev, [lead.id]: prev[lead.id] === undefined ? "" : undefined }))} className="px-2 py-1.5 border border-slate-200 bg-white hover:bg-slate-50 rounded-lg text-[12px] cursor-pointer shrink-0">🔗</button>
                                 <div className="chat-mensagens-rapidas" role="group" aria-label="Mensagens rápidas da Mesa">
                                   <MensagensRapidasPendencia disabled={energiaSavingId === lead.id} onEnviar={(item) => handleEnviarPendenciaRapida(lead.id, item)} />
-                                  <MensagensRapidasPendencia categoria="followup" disabled={energiaSavingId === lead.id} onEnviar={(item) => handleEnviarPendenciaRapida(lead.id, item, "followup")} />
+                                  <MensagensRapidasPendencia categoria="followup" motivoRecomendado={followupLead.motivo} disabled={energiaSavingId === lead.id} onEnviar={(item) => handleEnviarPendenciaRapida(lead.id, item, "followup")} />
                                 </div>
                                 <button
                                   onClick={() => handleAddEnergiaNota(lead.id)}
@@ -5558,6 +5626,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                             <LeadEnergiaCardCompacto
                               lead={lead}
                               novidade={energiaNovidadeParceiro(lead)}
+                              followup={followupLead}
                               onOpen={() => setDetalheEnergiaLeadId(lead.id)}
                               whatsappUrl={null}
                             />

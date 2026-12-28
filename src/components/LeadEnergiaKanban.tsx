@@ -1,5 +1,6 @@
 import { useEffect, useMemo, type ReactNode } from "react";
 import { resumoIntelOportunidade } from "./DossieOportunidadeEnergia";
+import type { ResultadoFollowupLead } from "../lib/reguaFollowupEnergia";
 
 const COR_FAIXA: Record<string, string> = {
   critico: "bg-rose-50 text-rose-700 border-rose-200",
@@ -46,19 +47,22 @@ export function nomeCurtoLeadEnergia(lead: any): string {
 interface CompactoProps {
   lead: any;
   novidade: boolean;
+  followup?: ResultadoFollowupLead | null;
   onOpen: () => void;
   whatsappUrl?: string | null;
   onProposta?: (() => void) | null;
   extra?: ReactNode;
 }
 
-export function LeadEnergiaCardCompacto({ lead, novidade, onOpen, whatsappUrl, onProposta, extra }: CompactoProps) {
+export function LeadEnergiaCardCompacto({ lead, novidade, followup, onOpen, whatsappUrl, onProposta, extra }: CompactoProps) {
   const status = lead?.status || "novo";
   const enviados = fichaDocumentosEnviados(lead);
   const total = fichaDocumentosTotal(lead);
   const completo = total > 0 && enviados >= total;
   const local = [lead?.cidade, lead?.estado].filter(Boolean).join(" / ");
   const intel = useMemo(() => resumoIntelOportunidade(lead?.intelOportunidade), [lead?.intelOportunidade]);
+  const mostrarBolinhaAzul = !novidade && Boolean(followup?.bolinhaAzul && followup.rotulo);
+  const mostrarEsgotado = !novidade && !mostrarBolinhaAzul && Boolean(followup?.esgotado && followup.rotuloEsgotado);
   return (
     <div
       role="button"
@@ -73,12 +77,29 @@ export function LeadEnergiaCardCompacto({ lead, novidade, onOpen, whatsappUrl, o
           <span className="relative inline-flex w-3 h-3 rounded-full border-2" style={{ backgroundColor: "#DC2626", borderColor: "#FFFFFF" }} />
         </span>
       )}
+      {mostrarBolinhaAzul && followup?.rotulo && (
+        <span className="kanban-dot-followup" title={followup.rotulo} aria-label={followup.rotulo}>
+          <span className="kanban-dot-followup-ping" />
+          <span className="kanban-dot-followup-core" />
+        </span>
+      )}
       <div className="flex items-start justify-between gap-2">
         <p className="font-extrabold text-sm text-slate-800 line-clamp-1 min-w-0">{nomeCurtoLeadEnergia(lead)}</p>
         <span className={`shrink-0 border font-extrabold px-1.5 py-0.5 rounded-full text-[9px] uppercase ${STATUS_STYLE[status] || STATUS_STYLE.novo}`}>
           {STATUS_LABEL[status] || status}
         </span>
       </div>
+      {mostrarBolinhaAzul && followup?.rotulo && (
+        <p className="kanban-selo-followup" title={followup.rotulo}>
+          <span className="kanban-selo-followup-dot" aria-hidden="true" />
+          <span className="truncate">{followup.rotulo}</span>
+        </p>
+      )}
+      {mostrarEsgotado && followup?.rotuloEsgotado && (
+        <p className="kanban-selo-esgotado" title={followup.rotuloEsgotado}>
+          <span className="truncate">{followup.rotuloEsgotado}</span>
+        </p>
+      )}
       <div className="flex items-center gap-1.5 flex-wrap text-[10px] font-semibold text-slate-500">
         {lead?.ramo && <span className="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded uppercase font-extrabold text-[9px] truncate max-w-[140px]">{lead.ramo}</span>}
         {local && <span className="flex items-center gap-0.5 truncate"><MapPin className="w-3 h-3 text-slate-400" />{local}</span>}

@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Implementar bolinha azul de follow-up vencido no Kanban ADM, régua configurável (`configuracoes/regua_followup_energia`), baixa automática ao enviar Follow-up e mescla não destrutiva dos 16 modelos de Pendência e 5 de Follow-up
+- [x] Validar regras de horário comercial, prazos, prioridades, limite diário, esgotamento e modelos oficiais (219 testes) + conferência visual isolada (desktop/mobile, claro/escuro)
+- [ ] Conferir sinalização da bolinha azul, baixa e edição da régua com conta ADM real — sem sessão Firebase disponível
+
 - [x] Adicionar Follow-up azul com modelos separados, envio direto e botões espaçados
 - [x] Testar eventos e persistência simulada dos modelos (209 testes); conferir cards e botões isolados no computador/celular, claro/escuro
 - [ ] Conferir gravação do Follow-up com contas reais ADM/parceiro — sem sessão Firebase disponível

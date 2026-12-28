@@ -15,14 +15,16 @@ import {
   excluirMensagemRapidaPendencia,
   salvarMensagemRapidaPendencia,
 } from "../lib/mensagensRapidasPendenciaFirestore";
+import type { MotivoFollowupSolar } from "../lib/reguaFollowupEnergia";
 
 interface Props {
   disabled?: boolean;
   categoria?: CategoriaMensagemMesa;
+  motivoRecomendado?: MotivoFollowupSolar | null;
   onEnviar: (item: MensagemRapidaPendencia) => Promise<void> | void;
 }
 
-export function MensagensRapidasPendencia({ disabled = false, onEnviar, categoria = "pendencia" }: Props) {
+export function MensagensRapidasPendencia({ disabled = false, onEnviar, categoria = "pendencia", motivoRecomendado = null }: Props) {
   const followup = categoria === "followup";
   const nome = followup ? "Follow-up" : "Pendência";
   const descricao = followup ? "follow-up" : "pendência";
@@ -34,6 +36,9 @@ export function MensagensRapidasPendencia({ disabled = false, onEnviar, categori
   const [enviandoId, setEnviandoId] = useState<string | null>(null);
   const [erro, setErro] = useState("");
   const [editando, setEditando] = useState<{ id?: string; titulo: string; texto: string } | null>(null);
+  const itensOrdenados = followup && motivoRecomendado
+    ? [...catalogo.itens].sort((a, b) => Number(b.motivoFollowup === motivoRecomendado) - Number(a.motivoFollowup === motivoRecomendado))
+    : catalogo.itens;
 
   useEffect(() => {
     if (!open) return;
@@ -153,12 +158,15 @@ export function MensagensRapidasPendencia({ disabled = false, onEnviar, categori
               <p className="simulacao-muted text-center py-6">Nenhuma mensagem rápida cadastrada ainda. Crie a primeira acima para agilizar os avisos de {descricao}.</p>
             ) : (
               <ul className="space-y-2.5">
-                {catalogo.itens.map(item => (
-                  <li key={item.id} className="simulacao-editor flex items-start gap-3 justify-between">
+                {itensOrdenados.map(item => {
+                  const recomendado = followup && Boolean(motivoRecomendado && item.motivoFollowup === motivoRecomendado);
+                  return (
+                  <li key={item.id} className={`simulacao-editor flex items-start gap-3 justify-between${recomendado ? " chat-rapida-recomendada" : ""}`}>
                     <button type="button" disabled={!!enviandoId || salvando} onClick={() => disparar(item)} className="flex-1 min-w-0 text-left cursor-pointer disabled:opacity-50 group">
-                      <div className="flex items-center gap-1.5 font-bold text-sm">
+                      <div className="flex items-center gap-1.5 font-bold text-sm flex-wrap">
                         <Icone className={`w-4 h-4 shrink-0 chat-rapida-icone-${categoria}`} aria-hidden="true" />
                         <span className="truncate group-hover:underline">{item.titulo}</span>
+                        {recomendado && <span className="chat-rapida-badge-recomendado">Motivo ativo</span>}
                       </div>
                       <p className="simulacao-muted mt-1 whitespace-pre-wrap break-words">{item.texto}</p>
                       <span className={`inline-flex items-center gap-1 text-xs font-bold mt-2 chat-rapida-icone-${categoria}`}>
@@ -175,7 +183,8 @@ export function MensagensRapidasPendencia({ disabled = false, onEnviar, categori
                       </Button>
                     </div>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
           </div>

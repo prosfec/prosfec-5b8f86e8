@@ -10,11 +10,13 @@ export interface MensagemRapidaPendencia {
   id: string;
   titulo: string;
   texto: string;
+  motivoFollowup?: string;
 }
 
 export interface CatalogoMensagensRapidas {
   versao: 1;
   revisao: number;
+  modelosOficiaisVersao?: number;
   itens: MensagemRapidaPendencia[];
 }
 
@@ -72,6 +74,9 @@ export function validarCatalogoMensagensRapidas(raw: unknown): CatalogoMensagens
   if (!raw || typeof raw !== "object") return catalogoMensagensRapidasInicial();
   const obj = raw as Record<string, unknown>;
   const revisao = typeof obj["revisao"] === "number" && Number.isInteger(obj["revisao"]) && obj["revisao"] >= 0 ? obj["revisao"] : 0;
+  const modelosOficiaisVersao = typeof obj["modelosOficiaisVersao"] === "number" && Number.isInteger(obj["modelosOficiaisVersao"]) && obj["modelosOficiaisVersao"] >= 1
+    ? obj["modelosOficiaisVersao"]
+    : undefined;
   const lista = Array.isArray(obj["itens"]) ? obj["itens"] : [];
   const itens: MensagemRapidaPendencia[] = [];
   for (const item of lista) {
@@ -80,14 +85,15 @@ export function validarCatalogoMensagensRapidas(raw: unknown): CatalogoMensagens
     if (typeof r["id"] !== "string" || !r["id"].trim()) continue;
     if (typeof r["titulo"] !== "string" || !r["titulo"].trim()) continue;
     if (typeof r["texto"] !== "string" || !r["texto"].trim()) continue;
-    itens.push({ id: r["id"].trim(), titulo: r["titulo"].trim(), texto: r["texto"].trim() });
+    const motivo = typeof r["motivoFollowup"] === "string" && r["motivoFollowup"].trim() ? r["motivoFollowup"].trim() : undefined;
+    itens.push({ id: r["id"].trim(), titulo: r["titulo"].trim(), texto: r["texto"].trim(), ...(motivo ? { motivoFollowup: motivo } : {}) });
   }
-  return { versao: 1, revisao, itens };
+  return { versao: 1, revisao, ...(modelosOficiaisVersao ? { modelosOficiaisVersao } : {}), itens };
 }
 
 export function salvarItemMensagemRapida(
   atual: CatalogoMensagensRapidas,
-  entrada: { id?: string; titulo: string; texto: string },
+  entrada: { id?: string; titulo: string; texto: string; motivoFollowup?: string },
   gerarId: () => string = () => crypto.randomUUID(),
 ): CatalogoMensagensRapidas {
   const limpo = validarMensagemRapida(entrada.titulo, entrada.texto);
@@ -96,15 +102,15 @@ export function salvarItemMensagemRapida(
     throw new Error(`Limite de ${LIMITE_ITENS_MENSAGEM_RAPIDA} mensagens rápidas atingido.`);
   }
   const itens = existente
-    ? atual.itens.map(i => i.id === entrada.id ? { id: i.id, ...limpo } : i)
-    : [...atual.itens, { id: entrada.id?.trim() || gerarId(), ...limpo }];
-  return { versao: 1, revisao: atual.revisao + 1, itens };
+    ? atual.itens.map(i => i.id === entrada.id ? { id: i.id, ...limpo, ...(entrada.motivoFollowup || i.motivoFollowup ? { motivoFollowup: entrada.motivoFollowup || i.motivoFollowup } : {}) } : i)
+    : [...atual.itens, { id: entrada.id?.trim() || gerarId(), ...limpo, ...(entrada.motivoFollowup ? { motivoFollowup: entrada.motivoFollowup } : {}) }];
+  return { versao: 1, revisao: atual.revisao + 1, ...(atual.modelosOficiaisVersao ? { modelosOficiaisVersao: atual.modelosOficiaisVersao } : {}), itens };
 }
 
 export function removerItemMensagemRapida(atual: CatalogoMensagensRapidas, id: string): CatalogoMensagensRapidas {
   const itens = atual.itens.filter(i => i.id !== id);
   if (itens.length === atual.itens.length) return atual;
-  return { versao: 1, revisao: atual.revisao + 1, itens };
+  return { versao: 1, revisao: atual.revisao + 1, ...(atual.modelosOficiaisVersao ? { modelosOficiaisVersao: atual.modelosOficiaisVersao } : {}), itens };
 }
 
 export function criarNotaPendenciaMesa(item: MensagemRapidaPendencia, agora: string, gerarId: () => string = () => crypto.randomUUID()) {
@@ -125,5 +131,9 @@ export function ehFollowupMesaSolar(nota: Record<string, unknown>): boolean {
 }
 
 export function criarNotaFollowupMesa(item: MensagemRapidaPendencia, agora: string, gerarId: () => string = () => crypto.randomUUID()) {
-  return { ...criarNotaPendenciaMesa(item, agora, gerarId), tipo: "followup_mesa" };
+  return {
+    ...criarNotaPendenciaMesa(item, agora, gerarId),
+    tipo: "followup_mesa",
+    ...(item.motivoFollowup ? { motivoFollowup: item.motivoFollowup } : {}),
+  };
 }

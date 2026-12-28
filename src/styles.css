@@ -2339,6 +2339,38 @@ select option {
 .chat-rapida-icone-followup { color: var(--color-followup-action); }
 .chat-rapida-icone-pendencia { color: var(--color-pendencia-header); }
 
+/* Bolinha azul de follow-up vencido no Kanban ADM */
+:root {
+  --color-followup-dot: #2563eb;
+  --color-followup-dot-ping: #60a5fa;
+  --color-followup-dot-ring: #ffffff;
+  --color-followup-esgotado-bg: #fef3c7;
+  --color-followup-esgotado-border: #f59e0b;
+  --color-followup-esgotado-ink: #92400e;
+}
+.dark {
+  --color-followup-dot: #3b82f6;
+  --color-followup-dot-ping: #93c5fd;
+  --color-followup-dot-ring: #0f172a;
+  --color-followup-esgotado-bg: #3b2608;
+  --color-followup-esgotado-border: #b45309;
+  --color-followup-esgotado-ink: #fde68a;
+}
+.kanban-dot-followup { position: absolute; top: -4px; right: -4px; z-index: 10; display: flex; width: 12px; height: 12px; }
+.kanban-dot-followup-ping { position: absolute; inset: 0; border-radius: 9999px; opacity: .55; background: var(--color-followup-dot-ping); animation: ping 1.4s cubic-bezier(0, 0, .2, 1) infinite; }
+.kanban-dot-followup-core { position: relative; display: inline-flex; width: 12px; height: 12px; border-radius: 9999px; border: 2px solid var(--color-followup-dot-ring); background: var(--color-followup-dot); }
+.kanban-selo-followup { display: flex; align-items: center; gap: 6px; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--color-followup-border); background: var(--color-followup-surface); color: var(--color-followup-action); font-size: 10px; font-weight: 800; line-height: 1.25; }
+.kanban-selo-followup-dot { width: 6px; height: 6px; border-radius: 9999px; background: var(--color-followup-dot); flex-shrink: 0; }
+.kanban-selo-esgotado { display: flex; align-items: center; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--color-followup-esgotado-border); background: var(--color-followup-esgotado-bg); color: var(--color-followup-esgotado-ink); font-size: 10px; font-weight: 800; line-height: 1.25; }
+.chat-op-followup { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 9999px; border: 1px solid var(--color-followup-border); background: var(--color-followup-surface); color: var(--color-followup-action); font-size: 10px; font-weight: 800; cursor: pointer; }
+.chat-op-followup:hover:not(:disabled) { filter: brightness(.95); }
+.chat-op-followup:disabled { opacity: .5; cursor: not-allowed; }
+.chat-op-esgotado { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 9999px; border: 1px solid var(--color-followup-esgotado-border); background: var(--color-followup-esgotado-bg); color: var(--color-followup-esgotado-ink); font-size: 10px; font-weight: 800; }
+.chat-rapida-recomendada { border-color: var(--color-followup-dot); background: var(--color-followup-surface); }
+.chat-rapida-badge-recomendado { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 9999px; background: var(--color-followup-dot); color: var(--color-followup-header-ink); font-size: 10px; font-weight: 800; }
+.regua-followup-trigger { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--color-followup-border); background: var(--color-followup-surface); color: var(--color-followup-action); font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.regua-followup-trigger:hover { filter: brightness(.95); }
+
 /* Grade de condições da usina (Fintech Premium) */
 .condicoes-usina { margin: 14px 0; border: 1px solid var(--color-simulation-border); border-radius: 10px; background: var(--color-simulation-ground); overflow: hidden; }
 .condicoes-usina-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--color-simulation-border); background: var(--color-simulation-surface); }
