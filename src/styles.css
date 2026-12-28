@@ -2273,6 +2273,37 @@ select option {
 .cotacao-evento .cotacao-evento-montar { width: 100%; min-height: 44px; height: auto; white-space: normal; background: var(--color-simulation-action); color: var(--color-simulation-on-action); font-size: 12px; font-weight: 700; border-radius: 6px; }
 .cotacao-evento .cotacao-evento-montar:hover { background: var(--color-simulation-action); filter: brightness(.95); }
 
+/* Cards diferenciados no chat operacional: proposta selecionada e pendência rápida da Mesa */
+:root {
+  --color-escolha-header: #087c54;
+  --color-escolha-header-ink: #f4faf6;
+  --color-pendencia-header: #7c3b07;
+  --color-pendencia-header-ink: #fffaf2;
+  --color-pendencia-accent: #fbbf24;
+  --color-pendencia-border: #f3cf8b;
+  --color-pendencia-surface: #fffbf2;
+}
+.dark {
+  --color-escolha-header: #0d4f38;
+  --color-escolha-header-ink: #edf9f3;
+  --color-pendencia-header: #4a2408;
+  --color-pendencia-header-ink: #fef3c7;
+  --color-pendencia-accent: #fbbf24;
+  --color-pendencia-border: #6b4517;
+  --color-pendencia-surface: #221a11;
+}
+.escolha-evento { border-color: color-mix(in srgb, var(--color-simulation-action) 42%, var(--color-simulation-border)); }
+.escolha-evento-head { background: var(--color-escolha-header); color: var(--color-escolha-header-ink); border-top: 3px solid var(--color-quotation-accent); }
+.escolha-evento-head .cotacao-evento-icon { border-color: color-mix(in srgb, var(--color-quotation-accent) 45%, transparent); color: var(--color-quotation-accent); }
+.cotacao-evento .escolha-evento-head .cotacao-evento-marca { color: var(--color-quotation-accent); }
+.cotacao-evento .escolha-evento-head h3 { color: var(--color-escolha-header-ink); }
+.pendencia-evento { border-color: var(--color-pendencia-border); background: var(--color-pendencia-surface); }
+.pendencia-evento-head { background: var(--color-pendencia-header); color: var(--color-pendencia-header-ink); border-top: 3px solid var(--color-pendencia-accent); }
+.pendencia-evento-head .cotacao-evento-icon { border-color: color-mix(in srgb, var(--color-pendencia-accent) 45%, transparent); color: var(--color-pendencia-accent); }
+.cotacao-evento .pendencia-evento-head .cotacao-evento-marca { color: var(--color-pendencia-accent); }
+.cotacao-evento .pendencia-evento-head h3 { color: var(--color-pendencia-header-ink); }
+.pendencia-evento-texto { font-size: 13px; line-height: 1.55; color: var(--color-simulation-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+
 /* Grade de condições da usina (Fintech Premium) */
 .condicoes-usina { margin: 14px 0; border: 1px solid var(--color-simulation-border); border-radius: 10px; background: var(--color-simulation-ground); overflow: hidden; }
 .condicoes-usina-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--color-simulation-border); background: var(--color-simulation-surface); }

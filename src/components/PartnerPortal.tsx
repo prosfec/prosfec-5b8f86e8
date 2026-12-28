@@ -8,7 +8,9 @@ import { cicloDoLead, liberadoHoje, resumoComissoes, NOMES_CICLOS, type CicloSol
 import { LinkAssinaturaChat } from "./LinkAssinaturaChat";
 import { CardPropostasChatEnergia, SolicitarCotacaoEnergia } from "./CardPropostasChatEnergia";
 import { CardSolicitacaoCotacaoEnergia } from "./CardSolicitacaoCotacaoEnergia";
+import { CardPendenciaMesaEnergia, CardPropostaSelecionadaEnergia } from "./CardEventosChatEnergia";
 import { ehSolicitacaoCotacaoSolar } from "../lib/solicitacaoCotacaoSolar";
+import { ehPendenciaMesaSolar, ehPropostaSelecionadaSolar } from "../lib/chatEventosEnergia";
 import { pendenciasSolicitacaoSolar } from "../lib/validacaoFichaSolar";
 import RaioXIaCard from "./RaioXIaCard";
 import { abrirBuscaCnpjGoogle } from "../lib/janelaLateralGoogle";
@@ -2528,6 +2530,8 @@ export default function PartnerPortal({
                                     <div className="chat-op-body">
                                       {notas.length > 0 ? notas.map((nota: any, idx: number) => {
                                         if (ehSolicitacaoCotacaoSolar(nota)) return <CardSolicitacaoCotacaoEnergia key={nota.id || idx} lead={lead} nota={nota} />;
+                                        if (ehPropostaSelecionadaSolar(nota, lead)) return <CardPropostaSelecionadaEnergia key={nota.id || idx} lead={lead} nota={nota} />;
+                                        if (ehPendenciaMesaSolar(nota)) return <CardPendenciaMesaEnergia key={nota.id || idx} nota={nota} />;
                                         if (nota?.tipo === "simulacao") return <CardPropostasChatEnergia key={nota.id || idx} lead={lead} ofertaIds={nota.ofertaIds} assessor autor={currentPartner?.nome || "Assessor"} onUpdated={u => setEnergiaLeads(prev => prev.map(l => l.id === lead.id ? { ...l, ...u } : l))} />;
                                         const daMesa = (nota.papel || "adm") !== "parceiro";
                                         return (

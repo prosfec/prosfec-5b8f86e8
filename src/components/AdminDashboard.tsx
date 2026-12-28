@@ -5,7 +5,10 @@ import { RankingEquipeEnergia } from "./RankingEquipeEnergia";
 import ModalCriarSimulacaoEnergia from "./ModalCriarSimulacaoEnergia";
 import { CardPropostasChatEnergia } from "./CardPropostasChatEnergia";
 import { CardSolicitacaoCotacaoEnergia } from "./CardSolicitacaoCotacaoEnergia";
+import { CardPendenciaMesaEnergia, CardPropostaSelecionadaEnergia } from "./CardEventosChatEnergia";
+import { MensagensRapidasPendencia } from "./MensagensRapidasPendencia";
 import { ehSolicitacaoCotacaoSolar } from "../lib/solicitacaoCotacaoSolar";
+import { criarNotaPendenciaMesa, ehPendenciaMesaSolar, ehPropostaSelecionadaSolar, type MensagemRapidaPendencia } from "../lib/chatEventosEnergia";
 import { Button } from "./ui/button";
 import { calcularComissaoEnergia, numeroUsina, ROTULO_CICLO, BONUS_REDE_PCT } from "../lib/comissoesEnergia";
 import AdminUsinasTab from "./AdminUsinasTab";
@@ -3561,21 +3564,48 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
     setEnergiaSavingId(leadId);
     try {
       const agora = new Date().toISOString();
-      const preservadas = await runTransaction(db, async tx => {
+      await runTransaction(db, async tx => {
         const r = doc(db, "leads_energia", leadId);
         const snap = await tx.get(r);
         if (!snap.exists()) throw new Error("Lead não encontrado.");
-        const notas = snap.data().anotacoes;
-        const simulacoes = Array.isArray(notas) ? notas.filter(n => n?.tipo === "simulacao") : [];
-        tx.update(r, { anotacoes: simulacoes, ultimaMovimentacaoParceiroEm: null, vistoPeloAdmEm: agora });
-        return simulacoes;
+        tx.update(r, { anotacoes: [], ultimaMovimentacaoParceiroEm: null, vistoPeloAdmEm: agora });
       });
       setLeadsEnergia(prev => prev.map((l: any) => l.id === leadId
-        ? { ...l, anotacoes: preservadas, ultimaMovimentacaoParceiroEm: null, vistoPeloAdmEm: agora }
+        ? { ...l, anotacoes: [], ultimaMovimentacaoParceiroEm: null, vistoPeloAdmEm: agora }
         : l));
     } catch (error) {
       console.error("Erro ao limpar histórico:", error);
       alert("Não foi possível limpar o histórico. Tente novamente.");
+    } finally {
+      setEnergiaSavingId(null);
+    }
+  };
+
+  const handleEnviarPendenciaRapida = async (leadId: string, item: MensagemRapidaPendencia) => {
+    setEnergiaSavingId(leadId);
+    try {
+      const agora = new Date().toISOString();
+      const novaNota = criarNotaPendenciaMesa(item, agora);
+      const leadRef = doc(db, "leads_energia", leadId);
+      await runTransaction(db, async tx => {
+        const snap = await tx.get(leadRef);
+        if (!snap.exists()) throw new Error("Lead de energia não encontrado.");
+        tx.update(leadRef, {
+          anotacoes: arrayUnion(novaNota),
+          atualizadoEm: agora,
+          ultimaMovimentacaoMesaEm: agora,
+          ultimaMovimentacaoMesaTexto: `Pendência: ${novaNota.titulo}`,
+          vistoPeloAdmEm: agora,
+        });
+      });
+      setLeadsEnergia(prev => prev.map((l: any) => l.id === leadId
+        ? { ...l, anotacoes: [...(Array.isArray(l.anotacoes) ? l.anotacoes : []), novaNota], atualizadoEm: agora, ultimaMovimentacaoMesaEm: agora, ultimaMovimentacaoMesaTexto: `Pendência: ${novaNota.titulo}`, vistoPeloAdmEm: agora }
+        : l));
+      toast.success("Pendência enviada ao parceiro.");
+    } catch (error) {
+      console.error("Erro ao enviar pendência rápida:", error);
+      toast.error("Não foi possível enviar a pendência.");
+      throw error;
     } finally {
       setEnergiaSavingId(null);
     }
@@ -5452,6 +5482,8 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                 <div className="chat-op-body" ref={(el) => { if (el) el.scrollTop = el.scrollHeight; }}>
                                   {notas.map((nota: any, idx: number) => {
                                     if (ehSolicitacaoCotacaoSolar(nota)) return <CardSolicitacaoCotacaoEnergia key={nota.id || idx} lead={lead} nota={nota} mesa onMontar={() => setSimulacaoEnergiaLeadId(lead.id)} />;
+                                    if (ehPropostaSelecionadaSolar(nota, lead)) return <CardPropostaSelecionadaEnergia key={nota.id || idx} lead={lead} nota={nota} />;
+                                    if (ehPendenciaMesaSolar(nota)) return <CardPendenciaMesaEnergia key={nota.id || idx} nota={nota} />;
                                     if (nota?.tipo === "simulacao") return <CardPropostasChatEnergia key={nota.id || idx} lead={lead} ofertaIds={nota.ofertaIds} mesa pacoteId={typeof nota.id === "string" ? nota.id : undefined} onUpdated={u => setLeadsEnergia(prev => prev.map(l => l.id === lead.id ? { ...l, ...u } : l))} />;
                                     const doParceiro = nota.papel === "parceiro";
                                     return (
@@ -5491,6 +5523,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                   />
                                 </label>
                                 <button type="button" title="Enviar link de assinatura de contrato" onClick={() => setEnergiaLinkDraft(prev => ({ ...prev, [lead.id]: prev[lead.id] === undefined ? "" : undefined }))} className="px-2 py-1.5 border border-slate-200 bg-white hover:bg-slate-50 rounded-lg text-[12px] cursor-pointer shrink-0">🔗</button>
+                                <MensagensRapidasPendencia disabled={energiaSavingId === lead.id} onEnviar={(item) => handleEnviarPendenciaRapida(lead.id, item)} />
                                 <button
                                   onClick={() => handleAddEnergiaNota(lead.id)}
                                   disabled={energiaSavingId === lead.id || (!(energiaNotaDraft[lead.id] || "").trim() && !energiaAnexoDraft[lead.id] && !(energiaLinkDraft[lead.id] || "").trim())}

@@ -5,6 +5,7 @@ import { auth, db, storage } from "../firebase";
 import { prepararPropostaSolar, economiaPropostaSolar, type CamposPropostaSolar } from "./dadosSimulacaoProsfec";
 import { pendenciasFichaSolar, pendenciasSolicitacaoSolar, validarOfertasEnergia, validarPdfSimulacao, type OfertaEnergia, type LeadSolar } from "./validacaoFichaSolar";
 import { TEXTO_SOLICITACAO_LEGADA } from "./solicitacaoCotacaoSolar";
+import { textoPropostaSelecionadaLegada } from "./chatEventosEnergia";
 
 async function verificarSessao(adm: boolean) {
   await auth.authStateReady();
@@ -133,7 +134,20 @@ export async function escolherPropostaEnergia(leadId: string, ofertaId: string, 
     if (!oferta || validarOfertasEnergia([oferta])) throw new Error("Proposta não encontrada ou inválida.");
     const agora = new Date().toISOString();
     const propostaEnergiaEscolhida = { ofertaId, empresa: oferta.empresa, tipo: oferta.tipo, selecionadaEm: agora, selecionadaPor: auth.currentUser?.uid || "" };
-    const nota = { texto: `Proposta selecionada: ${oferta.empresa}. Ficha preenchida e documentos obrigatórios anexados; aguardando conferência da Mesa.`, autor, papel: "parceiro", data: agora };
+    const nota = {
+      tipo: "proposta_selecionada",
+      ofertaId,
+      empresa: oferta.empresa,
+      modalidade: oferta.tipo,
+      ...(typeof oferta.desconto === "string" && oferta.desconto ? { desconto: oferta.desconto } : {}),
+      ...(typeof oferta.fidelidade === "string" && oferta.fidelidade ? { fidelidade: oferta.fidelidade } : {}),
+      ...(typeof oferta.economia === "string" && oferta.economia ? { economia: oferta.economia } : {}),
+      ...(typeof oferta.locacao === "string" && oferta.locacao ? { locacao: oferta.locacao } : {}),
+      texto: textoPropostaSelecionadaLegada(oferta.empresa),
+      autor,
+      papel: "parceiro",
+      data: agora,
+    };
     const updates = { propostaEnergiaEscolhida, atualizadoEm: agora, ultimaMovimentacaoParceiroEm: agora };
     tx.update(r, { ...updates, anotacoes: arrayUnion(nota) });
     return { ...lead, ...updates, anotacoes: [...(Array.isArray(lead['anotacoes']) ? lead['anotacoes'] : []), nota] };

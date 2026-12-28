@@ -88,6 +88,7 @@ describe("transações de simulações", () => {
     expect(result['propostaEnergiaEscolhida'].empresa).toBe("Usina Manual");
     expect(result['status']).toBe("atendimento");
     expect(result['ultimaMovimentacaoParceiroEm']).toBeTruthy();
+    expect(result['anotacoes'][0]).toMatchObject({ tipo: "proposta_selecionada", ofertaId: "gd-1", empresa: "Usina Manual", modalidade: "gd" });
   });
   it("não duplica a mesma escolha em uma repetição", async () => {
     await escolherPropostaEnergia("lead-1", "gd-1", "Assessor");
