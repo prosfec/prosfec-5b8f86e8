@@ -35,3 +35,4 @@
 - CNPJ discovery never calls AI; the opportunity card opens the browser search through `janelaLateralGoogle`, while typed CNPJs keep the official lookup, because the owner chose manual discovery without AI credit usage. Preserve the independent Raio-X AI flow.
 
 - Solar payment calendars are centralized in `src/lib/calendarioComissaoEnergia.ts`; only new closings get a calendar version and frozen due date, while all unversioned historical contracts stay monthly. Partner withdrawal checks, Firestore rules and ADM settlement must agree, because payment timing and concurrent settlement cannot diverge.
+- The platform operator's legal identity (name, CNPJ, address, venue, finance-sector CNPJ note) lives only in `src/lib/dadosEmpresa.ts`; contracts, terms and templates interpolate it, because hard-coded copies had drifted into two different companies.

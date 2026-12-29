@@ -1,4 +1,5 @@
 import React from "react";
+import { EMPRESA_CNPJ, EMPRESA_QUALIFICACAO_COMPLETA, EMPRESA_RAZAO_SOCIAL } from "@/lib/dadosEmpresa";
 
 /** Dias corridos do Termo de Capacitação; o contrato definitivo libera depois deles. */
 export const DIAS_CAPACITACAO_ENERGIA = 22;
@@ -61,7 +62,7 @@ const v = (x?: string, ph = "") => (x && String(x).trim()) || ph;
 const dataBR = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString("pt-BR") : new Date().toLocaleDateString("pt-BR"));
 
 const CONTRATANTE =
-  "DCS SOLUCOES TECNOLOGICAS E SERVICOS FINANCEIROS LTDA, inscrita no CNPJ sob nº 65.668.670/0001-26, com sede em RUA DOS AZULÕES, nº 1, EDIF OFFICE TOWER, SETOR COLUNA 1, SALA 501, RENASCENÇA, São Luís - MA, CEP: 65075-060, doravante denominada CONTRATANTE.";
+  `${EMPRESA_QUALIFICACAO_COMPLETA}, doravante denominada CONTRATANTE.`;
 
 const H = ({ children }: { children: React.ReactNode }) => (
   <h4 className="font-extrabold uppercase text-foreground pt-2">{children}</h4>
@@ -115,8 +116,8 @@ export function TermoCapacitacaoEnergia({ prestador, aceitoEm }: { prestador: Da
       <div className="grid sm:grid-cols-2 gap-3 pt-2">
         <div>
           <p className="font-bold text-foreground">CONTRATANTE</p>
-          <p>DCS SOLUÇÕES TECNOLÓGICAS E SERVIÇOS FINANCEIROS LTDA</p>
-          <p>CNPJ: 65.668.670/0001-26</p>
+          <p>{EMPRESA_RAZAO_SOCIAL}</p>
+          <p>CNPJ: {EMPRESA_CNPJ}</p>
         </div>
         <div>
           <p className="font-bold text-foreground">PRESTADOR(A)</p>
@@ -318,8 +319,8 @@ function Assinaturas({ prestador, aceitoEm }: { prestador: DadosPrestador; aceit
     <div className="grid sm:grid-cols-2 gap-3 pt-3">
       <div className="rounded-lg border border-primary/40 bg-primary/5 p-3">
         <p className="font-extrabold text-foreground">CONTRATANTE</p>
-        <p>DCS SOLUCOES TECNOLOGICAS E SERVICOS FINANCEIROS LTDA — PROSFEC ENERGY</p>
-        <p>CNPJ 65.668.670/0001-26</p>
+        <p>{EMPRESA_RAZAO_SOCIAL} — PROSFEC ENERGY</p>
+        <p>CNPJ {EMPRESA_CNPJ}</p>
         <p className="mt-1 font-bold text-primary">✔ Assinado eletronicamente pela PROSFEC</p>
       </div>
       <div className="rounded-lg border border-border p-3">

@@ -1,5 +1,6 @@
 // @ts-nocheck
 import React, { useState, useEffect, useRef } from "react";
+import { EMPRESA_QUALIFICACAO_COMPLETA } from "@/lib/dadosEmpresa";
 import { doc, updateDoc, collection, query, where, getDocs, getDoc } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import { db, auth } from "../firebase";
@@ -1099,7 +1100,7 @@ Pelo presente instrumento particular, as partes abaixo qualificadas têm entre s
 
 CLÁUSULA 1 – DAS PARTES
 CONTRATANTE: ${razaoSocial}, inscrita no CNPJ nº ${cnpj}, com sede em ${cidade}, neste ato representada por seu representante legal ${representante}, CPF nº ${representanteCpf}.
-CONTRATADO: DCS SOLUCOES TECNOLOGICAS E SERVICOS FINANCEIROS LTDA (DCS Tech & Finance), pessoa jurídica de direito privado, inscrita no CNPJ/MF sob o nº 65.668.670/0001-26, com sede no Edif Office Tower Setor Coluna 1 Sala 501, Renascença, São Luís - MA, CEP: 65075-060, doravante denominada PROSFEC.
+CONTRATADO: ${EMPRESA_QUALIFICACAO_COMPLETA}, doravante denominada PROSFEC.
 
 CLÁUSULA 2 – DO OBJETO E NATUREZA DOS SERVIÇOS
 2.1. O presente contrato tem por objeto a prestação de serviços profissionais de consultoria e assessoria técnica em crédito empresarial pelo CONTRATADO à CONTRATANTE, compreendendo análise de elegibilidade, diagnóstico cadastral e financeiro, organização documental, montagem de dossiê técnico, orientação estratégica, protocolo e acompanhamento administrativo de propostas de crédito junto a instituições financeiras e agentes parceiros (incluindo linhas como PRONAMPE, Proger, FINEP, FAMP, BNDES e repasses bancários).
@@ -1152,7 +1153,7 @@ Pelo presente instrumento particular, de um lado:
 CONTRATANTE: ${razaoSocial}, inscrita no CNPJ nº ${cnpj}, neste ato representada por seu representante legal ${representante}, CPF nº ${representanteCpf}.
 
 E, de outro lado,
-CONTRATADO: DCS SOLUCOES TECNOLOGICAS E SERVICOS FINANCEIROS LTDA (DCS Tech & Finance), pessoa jurídica de direito privado, inscrita no CNPJ/MF sob o nº 65.668.670/0001-26, com sede no Edif Office Tower Setor Coluna 1 Sala 501, Renascença, São Luís - MA, CEP: 65075-060, doravante denominada PROSFEC.
+CONTRATADO: ${EMPRESA_QUALIFICACAO_COMPLETA}, doravante denominada PROSFEC.
 
 As partes resolvem firmar o presente Termo de Reconhecimento e Obrigação de Pagamento de Honorários de Êxito, vinculado ao Contrato de Prestação de Serviços de Consultoria e Assessoria em Crédito Empresarial PJ, mediante as cláusulas seguintes:
 
@@ -1205,7 +1206,7 @@ CLIENTE: ${clienteNome}, pessoa física/jurídica, inscrita no CPF/CNPJ sob nº 
 
 E, de outro lado: 
 
-CONTRATADO: DCS SOLUCOES TECNOLOGICAS E SERVICOS FINANCEIROS LTDA (DCS Tech & Finance), pessoa jurídica de direito privado, inscrita no CNPJ sob nº 65.668.670/0001-26, com endereço no Edif Office Tower Setor Coluna 1 Sala 501, Renascença, São Luís - MA, CEP: 65075-060, doravante denominada PROSFEC.
+CONTRATADO: ${EMPRESA_QUALIFICACAO_COMPLETA}, doravante denominada PROSFEC.
 
 Têm entre si justo e contratado o presente Contrato de Prestação de Serviços de Análise, Organização e Acompanhamento de Informações Cadastrais. 
 
@@ -1280,7 +1281,7 @@ E, por estarem justas e contratadas, firmam o presente instrumento.`;
     return `INSTRUMENTO PARTICULAR DE CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE CONSULTORIA E INTERMEDIAÇÃO ADMINISTRATIVA
 
 CONTRATADA
-DCS SOLUCOES TECNOLOGICAS E SERVICOS FINANCEIROS LTDA (DCS Tech & Finance), pessoa jurídica de direito privado, inscrita no CNPJ sob nº 65.668.670/0001-26, com sede no Edif Office Tower Setor Coluna 1 Sala 501, Renascença, São Luís - MA, CEP: 65075-060, doravante denominada simplesmente CONTRATADA.
+${EMPRESA_QUALIFICACAO_COMPLETA}, doravante denominada simplesmente CONTRATADA.
 
 CONTRATANTE
 ${clienteNome}, pessoa física/jurídica, inscrita no CPF/CNPJ sob nº ${clienteCpfCnpj}, residente e domiciliado(a) à ${clienteEndereco}, doravante denominado(a) simplesmente CONTRATANTE.
@@ -1334,7 +1335,7 @@ PROSFEC — ASSESSORIA FINANCEIRA EMPRESARIAL
 
 Pelo presente instrumento eletrônico, de um lado:
 
-CONTRATADA: DCS SOLUCOES TECNOLOGICAS E SERVICOS FINANCEIROS LTDA (DCS Tech & Finance), pessoa jurídica de direito privado, inscrita no CNPJ sob nº 65.668.670/0001-26, com endereço no Edif Office Tower Setor Coluna 1 Sala 501, Renascença, São Luís - MA, CEP: 65075-060, doravante denominada PROSFEC / CONTRATADA.
+CONTRATADA: ${EMPRESA_QUALIFICACAO_COMPLETA}, doravante denominada PROSFEC / CONTRATADA.
 
 E, de outro lado:
 

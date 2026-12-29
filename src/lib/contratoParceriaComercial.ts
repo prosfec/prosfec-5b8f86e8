@@ -1,12 +1,14 @@
 // Texto integral do Contrato de Parceria Comercial PROSFEC Energy (Representante Comercial).
 // Gerado a partir do documento oficial; não editar cláusulas sem nova versão contratual.
-export const VERSAO_CONTRATO_PARCERIA_COMERCIAL = "2026-11-v1";
+import { EMPRESA_FORO, EMPRESA_QUALIFICACAO_COMPLETA } from "./dadosEmpresa";
+
+export const VERSAO_CONTRATO_PARCERIA_COMERCIAL = "2026-12-v2";
 
 export const CONTRATO_PARCERIA_COMERCIAL_LINHAS: readonly string[] = [
  "CONDIÇÕES GERAIS DE PARCERIA COMERCIAL E OUTRAS AVENÇAS",
  "CONTRATO DE PARCERIA COMERCIAL, ADESÃO À PLATAFORMA E DISTRIBUIÇÃO DE SOLUÇÕES DE ENERGIA",
  "Pelo presente instrumento particular, de um lado:",
- "PROSFEC - 69.499.389 MARIA LUCIA COSTA SILVA, pessoa jurídica de direito privado, inscrita no CNPJ sob o nº 69.499.389/0001-68, com sede em 10A RUA Inacio Lins - BARREIRINHAS - MA, e-mail prosfec.tesouraria@gmail.com, telefone (98)9 8735-3253, neste ato representada na forma de seu contrato social, doravante denominada “PROSFEC ENERGY” ou “PROSFEC”;",
+ `${EMPRESA_QUALIFICACAO_COMPLETA}, e-mail prosfec.tesouraria@gmail.com, telefone (98)9 8735-3253, neste ato representada na forma de seu contrato social, doravante denominada “PROSFEC ENERGY” ou “PROSFEC”;`,
  "E, de outro lado, o parceiro comercial devidamente qualificado no Termo de Adesão, integrante deste instrumento, doravante denominado “PARCEIRO COMERCIAL”;",
  "PROSFEC ENERGY e PARCEIRO COMERCIAL, em conjunto denominados “Partes” e, individualmente, “Parte”, resolvem celebrar as presentes Condições Gerais de Parceria Comercial e Outras Avenças, mediante as cláusulas e condições seguintes.",
  "CONSIDERANDO QUE:",
@@ -251,7 +253,7 @@ export const CONTRATO_PARCERIA_COMERCIAL_LINHAS: readonly string[] = [
  "15.9. Este Contrato obriga as Partes e seus sucessores, na extensão permitida pela legislação.",
  "CLÁUSULA 16ª – DO FORO",
  "16.1. Este Contrato será regido pelas leis da República Federativa do Brasil.",
- "16.2. As Partes elegem o foro da comarca de Barreirinhas/MA, ressalvadas as regras legais de competência aplicáveis, para dirimir controvérsias decorrentes deste instrumento.",
+ `16.2. As Partes elegem o foro da comarca de ${EMPRESA_FORO}, ressalvadas as regras legais de competência aplicáveis, para dirimir controvérsias decorrentes deste instrumento.`,
  "E, por estarem de acordo, as Partes assinam eletronicamente o presente Contrato e seus anexos.",
  "ANEXO I",
  "TERMO DE ADESÃO ÀS CONDIÇÕES GERAIS DE PARCERIA COMERCIAL – PROSFEC ENERGY",

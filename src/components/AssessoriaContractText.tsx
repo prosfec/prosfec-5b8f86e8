@@ -10,10 +10,11 @@
  */
 
 import React from "react";
+import { EMPRESA_QUALIFICACAO_COMPLETA } from "@/lib/dadosEmpresa";
 
 /** Dados da CONTRATADA (PROSFEC). */
 const CONTRATADA_TEXTO =
-  "PROSFEC, DCS SOLUCOES TECNOLOGICAS E SERVICOS FINANCEIROS LTDA (DCS Tech & Finance), pessoa jurídica de direito privado inscrita no CNPJ/MF sob o nº 65.668.670/0001-26, com sede no Edif Office Tower Setor Coluna 1 Sala 501, Renascença, São Luís - MA, CEP: 65075-060";
+  `PROSFEC, ${EMPRESA_QUALIFICACAO_COMPLETA}`;
 
 const PRAZO = "12 (doze) meses";
 const FORMA_PAGAMENTO = "Recorrente via Cartão de Crédito / InfinitePay";
