@@ -1,4 +1,4 @@
-// Texto integral do Contrato de Parceria Comercial PROSFEC Energy (Representante Comercial).
+// Texto integral do Contrato de Parceria Comercial PROSFEC Energy (Parceiro Comercial).
 // Gerado a partir do documento oficial; não editar cláusulas sem nova versão contratual.
 import { EMPRESA_FORO, EMPRESA_QUALIFICACAO_COMPLETA } from "./dadosEmpresa";
 

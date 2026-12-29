@@ -23,13 +23,13 @@ import { collection, addDoc, getDocs, query, where, doc, getDoc, limit } from "f
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { db, auth, handleFirestoreError, OperationType } from "../firebase";
 import { TermosDeUsoContent } from "./TermosDeUsoContent";
+import { PLANO_PARCEIRO_COMERCIAL } from "@/lib/perfilParceiroEnergia";
 
 interface UserRegistrationFormProps {
   onBackToHome: () => void;
   onGoToLogin?: () => void;
-  /** Link exclusivo /corretor-energia: plano travado em Assessor de Energia. */
+  /** Cadastro exclusivo da PROSFEC Energy: gratuito e travado no perfil Parceiro Comercial. */
   modoEnergia?: boolean;
-  modoRepresentante?: boolean;
 }
 
 // CPF Validator
@@ -63,7 +63,7 @@ function validatePhone(phone: string): boolean {
   return clean.length >= 10 && clean.length <= 11;
 }
 
-export default function UserRegistrationForm({ onBackToHome, onGoToLogin, modoEnergia = false, modoRepresentante = false }: UserRegistrationFormProps) {
+export default function UserRegistrationForm({ onBackToHome, onGoToLogin, modoEnergia = false }: UserRegistrationFormProps) {
   // Form fields
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
@@ -73,7 +73,7 @@ export default function UserRegistrationForm({ onBackToHome, onGoToLogin, modoEn
   const [chavePix, setChavePix] = useState("");
   const [senha, setSenha] = useState("");
   const [confirmSenha, setConfirmSenha] = useState("");
-  const [plano, setPlano] = useState<"Consultor Starter" | "Consultor Executive" | "Assessor de Energia" | "Representante Comercial">(modoRepresentante ? "Representante Comercial" : modoEnergia ? "Assessor de Energia" : "Consultor Starter");
+  const [plano, setPlano] = useState<"Consultor Starter" | "Consultor Executive" | typeof PLANO_PARCEIRO_COMERCIAL>(modoEnergia ? PLANO_PARCEIRO_COMERCIAL : "Consultor Starter");
   const [aceitouTermos, setAceitouTermos] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
 
@@ -260,16 +260,16 @@ export default function UserRegistrationForm({ onBackToHome, onGoToLogin, modoEn
         chavePix: chavePix.trim() || "",
         authUid: novoAuthUid,
         plano: plano,                                  // Selected category: "Consultor Starter" or "Consultor Executive"
-        comissao: plano === "Assessor de Energia" || plano === "Representante Comercial" ? 0 : isExecutive ? 1.5 : 0.5,             // Commission percentage: 0.5% or 1.5%
+        comissao: plano === PLANO_PARCEIRO_COMERCIAL ? 0 : isExecutive ? 1.5 : 0.5,             // Commission percentage: 0.5% or 1.5%
         status: "ativo",                               // Immediately active, no subscription required!
         isTeamMember: veioDeConvite,
         parentPartnerId: vinculoMasterId,
         parentPartnerNome: masterNome || "",
         aceitouTermos: true,
-        duracaoDias: plano === "Assessor de Energia" || plano === "Representante Comercial" ? 36500 : 3,                              // Teste grátis de 3 dias a partir da criação
+        duracaoDias: plano === PLANO_PARCEIRO_COMERCIAL ? 36500 : 3,                              // Teste grátis de 3 dias a partir da criação
         dataCriacao: new Date().toISOString(),
         dataUltimoAcesso: new Date().toISOString(),
-        interesse: modoRepresentante ? "representante_comercial" : modoEnergia ? "corretor_energia" : "cadastro_usuario_direto"
+        interesse: modoEnergia ? "representante_comercial" : "cadastro_usuario_direto"
       };
 
       // Aguarda a gravação concluir de verdade antes de liberar o acesso ao painel
@@ -324,7 +324,7 @@ export default function UserRegistrationForm({ onBackToHome, onGoToLogin, modoEn
                 PROSFEC
               </span>
               <span className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider block mt-0.5">
-                Crédito & Fomento Empresarial
+                {modoEnergia ? "Energy · Assessor de Energia" : "Crédito & Fomento Empresarial"}
               </span>
             </div>
           </div>
@@ -376,16 +376,10 @@ export default function UserRegistrationForm({ onBackToHome, onGoToLogin, modoEn
                 </div>
               )}
 
-              {modoEnergia && (
-                <p className="text-xs text-slate-300">Em breve você receberá o link oficial de acesso ao portal.</p>
-              )}
               <div className="pt-2 space-y-3">
-                {!modoEnergia && (
                 <button
                   onClick={() => {
-                    if (modoEnergia) {
-                      window.location.href = "/?portal-parceiro=true";
-                    } else if (onGoToLogin) {
+                    if (onGoToLogin) {
                       onGoToLogin();
                     } else {
                       const url = new URL(window.location.href);
@@ -398,7 +392,6 @@ export default function UserRegistrationForm({ onBackToHome, onGoToLogin, modoEn
                   <User className="w-4 h-4" />
                   {modoEnergia ? "Acessar Meu Painel" : "Acessar Minha Conta / Login"}
                 </button>
-                )}
 
                 <button
                   onClick={onBackToHome}
@@ -432,10 +425,12 @@ export default function UserRegistrationForm({ onBackToHome, onGoToLogin, modoEn
                 </div>
 
                 <h1 className="text-xl sm:text-2xl font-display font-black text-white leading-tight">
-                  {modoRepresentante ? "Credenciamento de Representante Comercial" : modoEnergia ? "Credenciamento de Corretor de Energia" : "Criar Conta de Usuário"}
+                  {modoEnergia ? "Crie sua conta de Assessor de Energia" : "Criar Conta de Usuário"}
                 </h1>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Preencha os dados abaixo para se cadastrar na plataforma PROSFEC. Acesso gratuito, direto e sem vínculo de assinatura obrigatória.
+                  {modoEnergia
+                    ? "Preencha os dados abaixo para atuar com energia solar na PROSFEC Energy. Cadastro gratuito, sem taxa de adesão e sem mensalidade."
+                    : "Preencha os dados abaixo para se cadastrar na plataforma PROSFEC. Acesso gratuito, direto e sem vínculo de assinatura obrigatória."}
                 </p>
               </div>
 
@@ -534,8 +529,8 @@ export default function UserRegistrationForm({ onBackToHome, onGoToLogin, modoEn
                 {/* Plano de Repasse */}
                 {modoEnergia ? (
                   <div className="bg-emerald-950/40 border border-emerald-800/50 p-3.5 rounded-2xl text-xs text-emerald-200">
-                    <strong className="text-emerald-300 block">{modoRepresentante ? "🤝 Representante Comercial — Parceria Comercial & Distribuição de Energia Solar" : "⚡ Corretor de Energia Solar — acesso gratuito"}</strong>
-                    <span>{modoRepresentante ? "Sem taxa de adesão e sem mensalidade. Atuação 100% autônoma, com remuneração variável conforme o Contrato de Parceria Comercial." : "Sem mensalidade ou taxa de adesão. Foco exclusivo em Energia Solar por assinatura."}</span>
+                    <strong className="text-emerald-300 block">🤝 Parceiro Comercial PROSFEC Energy — cadastro gratuito</strong>
+                    <span>Sem taxa de adesão e sem mensalidade. Atuação 100% autônoma, com remuneração variável conforme o Contrato de Parceria Comercial.</span>
                   </div>
                 ) : (
                 <div className="space-y-2 pt-1">
@@ -667,13 +662,13 @@ export default function UserRegistrationForm({ onBackToHome, onGoToLogin, modoEn
                       Processando Cadastro...
                     </>
                   ) : (
-                    "Concluir Cadastro de Usuário"
+                    modoEnergia ? "Criar minha conta gratuita" : "Concluir Cadastro de Usuário"
                   )}
                 </button>
               </form>
 
               {/* Login Helper Footer Link */}
-              {!modoEnergia && (
+              {(!modoEnergia || onGoToLogin) && (
               <div className="pt-4 border-t border-slate-700/60 text-center">
                 <p className="text-xs text-slate-400">
                   Já possui um cadastro ativo?{" "}
@@ -711,7 +706,7 @@ export default function UserRegistrationForm({ onBackToHome, onGoToLogin, modoEn
                 </div>
                 <div>
                   <h3 className="text-sm font-black text-white">Termos de Credenciamento e Uso</h3>
-                  <p className="text-[10px] text-slate-400">PROSFEC — Sistema de Estruturação de Crédito Empresarial</p>
+                  <p className="text-[10px] text-slate-400">{modoEnergia ? "PROSFEC Energy" : "PROSFEC — Sistema de Estruturação de Crédito Empresarial"}</p>
                 </div>
               </div>
               <button
@@ -749,7 +744,7 @@ export default function UserRegistrationForm({ onBackToHome, onGoToLogin, modoEn
 
       {/* Footer info matching landing styling */}
       <footer className="relative z-10 border-t border-slate-800 bg-slate-950/80 py-4 px-4 text-center text-[10px] text-slate-500">
-        <p>© {new Date().getFullYear()} PROSFEC — Estruturação de Crédito & Fomento Empresarial. Todos os direitos reservados.</p>
+        <p>© {new Date().getFullYear()} {modoEnergia ? "PROSFEC Energy" : "PROSFEC — Estruturação de Crédito & Fomento Empresarial"}. Todos os direitos reservados.</p>
       </footer>
     </div>
   );

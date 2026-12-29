@@ -4,7 +4,7 @@ import { Copy, MessageCircle, Network, Users, Zap, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { db } from "../firebase";
 import { formatCurrencyBRL } from "../utils";
-import { isRepresentanteComercial } from "./ContratoParceriaComercialEnergia";
+import { isParceiroComercialEnergia, linkCadastroEnergy } from "@/lib/perfilParceiroEnergia";
 import ComissoesCiclosEnergiaModal from "./ComissoesCiclosEnergiaModal";
 import { NOMES_CICLOS, cicloDoLead, liberadoHoje, resumoComissoes, visaoComissao, type CicloSolar } from "../lib/calendarioComissaoEnergia";
 
@@ -32,7 +32,7 @@ export default function MinhaRedeEnergia({ parceiroId, parceiro, pedidos }: Prop
   const [carregando, setCarregando] = useState(true);
   const [link, setLink] = useState("");
 
-  useEffect(() => { setLink(`${window.location.origin}/representantecomercial?ref=${parceiroId}`); }, [parceiroId]);
+  useEffect(() => { setLink(linkCadastroEnergy(window.location.origin, parceiroId)); }, [parceiroId]);
 
   useEffect(() => {
     let ativo = true;
@@ -45,7 +45,7 @@ export default function MinhaRedeEnergia({ parceiroId, parceiro, pedidos }: Prop
         if (!ativo) return;
         setReps(snapReps.docs
           .map(d => ({ ...(d.data() as Record<string, unknown>), id: d.id }) as Record<string, unknown> & { id: string })
-          .filter(p => isRepresentanteComercial(String(p["plano"] || "")))
+          .filter(p => isParceiroComercialEnergia(String(p["plano"] || "")))
           .map(p => ({ id: p.id, nome: String(p["nome"] || "—"), whatsapp: String(p["whatsapp"] || ""), dataCriacao: String(p["dataCriacao"] || "") })));
         setLeadsRede(snapLeads.docs.map(d => ({ ...(d.data() as Record<string, unknown>), id: d.id })));
       } catch (e) {
@@ -72,7 +72,7 @@ export default function MinhaRedeEnergia({ parceiroId, parceiro, pedidos }: Prop
     .filter(l => l["patrocinadorId"] === parceiroId && Number(l["comissaoPatrocinador"]) > 0)
     .map(l => {
       const cliente = String(l["nomeEmpresa"] || (l["ficha"] as Record<string, unknown> | undefined)?.["nomeCompleto"] || "Contrato");
-      return { ...visaoComissao(l, "rede"), id: l.id, nomeEmpresa: `${cliente} • ${String(l["parceiroNome"] || "Representante")}` };
+      return { ...visaoComissao(l, "rede"), id: l.id, nomeEmpresa: `${cliente} • ${String(l["parceiroNome"] || "Parceiro")}` };
     }), [leadsRede, parceiroId]);
   const resumoRede = resumoComissoes(visoesRede);
 
@@ -143,13 +143,13 @@ export default function MinhaRedeEnergia({ parceiroId, parceiro, pedidos }: Prop
   const copiar = async () => {
     try { await navigator.clipboard.writeText(link); toast.success("Link copiado!"); } catch { toast.error("Não foi possível copiar o link."); }
   };
-  const mensagem = encodeURIComponent(`Olá! Sou parceiro da PROSFEC Energy e quero te convidar para ser Representante Comercial de energia solar: sem taxa de adesão e com comissão sobre cada contrato. Faça seu cadastro: ${link}`);
+  const mensagem = encodeURIComponent(`Olá! Sou parceiro da PROSFEC Energy e quero te convidar para ser Parceiro Comercial de energia solar: sem taxa de adesão e com comissão sobre cada contrato. Faça seu cadastro: ${link}`);
 
   return (
     <div className="space-y-5 text-left max-w-6xl mx-auto">
       <div className="rounded-2xl bg-linear-to-br from-emerald-900 to-emerald-700 text-white p-5 space-y-3">
         <div className="flex items-center gap-2"><Network className="w-5 h-5 text-lime-300" /><h2 className="text-lg font-extrabold">Minha Rede</h2></div>
-        <p className="text-sm text-emerald-100">Convide novos Representantes Comerciais. Você recebe <strong className="text-lime-300">5% de bônus</strong> sobre a energia compensada de cada contrato fechado pelos representantes que você cadastrou diretamente.</p>
+        <p className="text-sm text-emerald-100">Convide novos Parceiros Comerciais. Você recebe <strong className="text-lime-300">5% de bônus</strong> sobre a energia compensada de cada contrato fechado pelos representantes que você cadastrou diretamente.</p>
         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:flex">
           <input readOnly value={link} aria-label="Seu link de convite" className="min-w-0 flex-1 rounded-lg bg-white/10 border border-white/20 px-3 py-2 text-xs font-mono truncate" />
           <button onClick={copiar} className="shrink-0 inline-flex items-center gap-1.5 rounded-lg bg-lime-400 text-emerald-950 px-3 py-2 text-xs font-extrabold cursor-pointer"><Copy className="w-4 h-4" />Copiar</button>
@@ -159,7 +159,7 @@ export default function MinhaRedeEnergia({ parceiroId, parceiro, pedidos }: Prop
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {[
-          { icone: Users, rotulo: "Representantes credenciados", valor: String(reps.length) },
+          { icone: Users, rotulo: "Parceiros credenciados", valor: String(reps.length) },
           { icone: Zap, rotulo: "Energia compensada pela rede", valor: `${totais.kwh.toLocaleString("pt-BR")} kWh/mês` },
         ].map(({ icone: Icone, rotulo, valor }) => (
           <div key={rotulo} className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -177,9 +177,9 @@ export default function MinhaRedeEnergia({ parceiroId, parceiro, pedidos }: Prop
       {financeiroAberto && <ComissoesCiclosEnergiaModal variante="rede" leads={visoesRede} pedidos={pedidos} onClose={() => setFinanceiroAberto(false)} onSolicitar={solicitarSaqueRede} submitting={enviandoSaque} />}
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
-        <h3 className="text-sm font-extrabold text-slate-900 mb-3">Representantes diretos</h3>
+        <h3 className="text-sm font-extrabold text-slate-900 mb-3">Parceiros diretos</h3>
         {carregando ? <p className="text-xs text-slate-500">Carregando…</p> : reps.length === 0 ? (
-          <p className="text-xs text-slate-500">Você ainda não cadastrou nenhum representante. Compartilhe seu link acima para começar.</p>
+          <p className="text-xs text-slate-500">Você ainda não cadastrou nenhum parceiro. Compartilhe seu link acima para começar.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
@@ -203,11 +203,11 @@ export default function MinhaRedeEnergia({ parceiroId, parceiro, pedidos }: Prop
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
         <h3 className="text-sm font-extrabold text-slate-900 mb-3">Extrato de bônus de rede</h3>
         {carregando ? <p className="text-xs text-slate-500">Carregando…</p> : bonus.length === 0 ? (
-          <p className="text-xs text-slate-500">Nenhum bônus ainda. Ele aparece aqui quando um representante seu tiver um contrato concluído pela Mesa.</p>
+          <p className="text-xs text-slate-500">Nenhum bônus ainda. Ele aparece aqui quando um parceiro seu tiver um contrato concluído pela Mesa.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead><tr className="text-left text-[10px] uppercase text-slate-500"><th className="py-2 pr-3">Data</th><th className="pr-3">Representante</th><th className="pr-3">Cliente</th><th className="pr-3">Usina</th><th className="pr-3">kWh</th><th className="pr-3">Bônus (5%)</th><th>Status</th></tr></thead>
+              <thead><tr className="text-left text-[10px] uppercase text-slate-500"><th className="py-2 pr-3">Data</th><th className="pr-3">Parceiro</th><th className="pr-3">Cliente</th><th className="pr-3">Usina</th><th className="pr-3">kWh</th><th className="pr-3">Bônus (5%)</th><th>Status</th></tr></thead>
               <tbody>
                 {bonus.map(b => (
                   <tr key={b.id} className="border-t border-slate-100">

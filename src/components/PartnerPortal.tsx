@@ -48,7 +48,7 @@ import { formatCurrencyBRL, triggerWebhookSimulation, validateCNPJ, validateCPF,
 import { toast } from "sonner";
 import { FichaCnpjErrorBoundary } from "./FichaCnpjErrorBoundary";
 import { TermosDeUsoContent } from "./TermosDeUsoContent";
-import { AceiteContratoModal, TermoCapacitacaoEnergia, ContratoPrestacaoEnergia, contratoDefinitivoLiberado, diasDesdeCapacitacao, DIAS_CAPACITACAO_ENERGIA, etapaAssessorEnergia, MSG_RECUSA_ENERGIA } from "./AssessorEnergiaContratos";
+import { AceiteContratoModal, TermoCapacitacaoEnergia, ContratoPrestacaoEnergia, MSG_RECUSA_ENERGIA } from "./AssessorEnergiaContratos";
 import { resumoConcessionariaUF } from "../lib/concessionariaRegiao";
 import { FichaLeadErrorBoundary } from "./FichaLeadErrorBoundary";
 import FichaLeadEnergiaModal, { fichaDocumentosEnviados, fichaDocumentosTotal } from "./FichaLeadEnergiaModal";
@@ -60,7 +60,8 @@ import { AnexoChamadoBotao } from "./AnexoChamadoBotao";
 import { LeadEnergiaCardCompacto, LeadEnergiaDetalheModal } from "./LeadEnergiaKanban";
 import DossieOportunidadeEnergia, { montarIntelOportunidade } from "./DossieOportunidadeEnergia";
 import { contaInativa } from "../lib/inatividade";
-import { ContratoParceriaComercialEnergia, isRepresentanteComercial } from "./ContratoParceriaComercialEnergia";
+import { ContratoParceriaComercialEnergia } from "./ContratoParceriaComercialEnergia";
+import { isParceiroComercialEnergia } from "@/lib/perfilParceiroEnergia";
 import { VERSAO_CONTRATO_PARCERIA_COMERCIAL } from "@/lib/contratoParceriaComercial";
 import LeadRegisterForm from "./LeadRegisterForm";
 import Simulador from "./Simulador";
@@ -323,20 +324,16 @@ const extractHotmartCode = (input: string): string => {
 };
 
 
-export const PLANO_ASSESSOR_ENERGIA = "Assessor de Energia";
-export const isAssessorEnergia = (plano?: string) =>
-  !!plano && plano.toUpperCase().includes("ASSESSOR DE ENERGIA");
-
 const getSubscriptionStatus = (partner: Partner) => {
   const isTeamMember = partner.isTeamMember === true || (partner.plano && (partner.plano.toUpperCase().includes("CONSULTOR") || partner.plano.toUpperCase().includes("EQUIPE")));
   const isAfiliado = !!(partner.plano && partner.plano.toUpperCase().includes("AFILIADO"));
 
-  if ((isAssessorEnergia(partner.plano) || isRepresentanteComercial(partner.plano)) && partner.statusManual !== "bloqueado" && partner.status !== "bloqueado") {
+  if (isParceiroComercialEnergia(partner.plano) && partner.statusManual !== "bloqueado" && partner.status !== "bloqueado") {
     return {
       status: "ativa" as const,
       daysLeft: 9999,
       expiryDate: new Date(Date.now() + 9999 * 24 * 60 * 60 * 1000),
-      formattedExpiry: isRepresentanteComercial(partner.plano) ? "Isento (Representante Comercial)" : "Isento (Assessor de Energia)",
+      formattedExpiry: "Isento (Parceiro Comercial)",
       isTrial: false,
       isExempt: true,
       isManualBlocked: false
@@ -552,11 +549,16 @@ const executeCacaLeadsClientSide = async (keyword: string, city: string, limit: 
 export default function PartnerPortal({ 
   onBackToHome,
   initialPlan,
-  initialIsRegistering = false
+  initialIsRegistering = false,
+  modoEnergy = false,
+  onCriarContaEnergy
 }: { 
   onBackToHome: () => void;
   initialPlan?: string;
   initialIsRegistering?: boolean;
+  /** Entrada exclusiva da PROSFEC Energy: sem planos, valores ou cadastro da assessoria financeira. */
+  modoEnergy?: boolean;
+  onCriarContaEnergy?: () => void;
 }) {
   // Authentication & View states
   const readStoredPartner = (): Partner | null => {
@@ -902,14 +904,12 @@ export default function PartnerPortal({
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedUserRegistrationLink, setCopiedUserRegistrationLink] = useState(false);
   const [activeTab, setActiveTab] = useState<"dashboard" | "leads" | "energia" | "terms" | "equipe" | "afiliados" | "caca-leads" | "servicos-contabilidade" | "perfil" | "minha-rede">("dashboard");
-  const isRepresentante = isRepresentanteComercial(currentPartner?.plano);
-  // Assessor de Energia e Representante Comercial usam o mesmo portal solar
-  const isEnergiaOnly = isAssessorEnergia(currentPartner?.plano) || isRepresentante;
-  // Fluxo de capacitação (22 dias, horas, avaliação) é exclusivo do Assessor de Energia
-  const isAssessorCapacitacao = isEnergiaOnly && !isRepresentante;
-  // "Minha Rede" é exclusiva de Representante Comercial e Parceiro Master
+  // Perfil único da PROSFEC Energy (Parceiro Comercial); nomes antigos do cadastro contam como o mesmo perfil
+  const isRepresentante = isParceiroComercialEnergia(currentPartner?.plano);
+  const isEnergiaOnly = isRepresentante;
+  // "Minha Rede" é exclusiva de Parceiro Comercial e Parceiro Master
   const podeVerMinhaRede = isRepresentante || isFranquiaDigital(currentPartner?.plano);
-  // Assessor de Energia: abre direto em Leads Energia e nunca permanece em abas de crédito
+  // Parceiro Comercial: abre direto em Leads Energia e nunca permanece em abas de crédito
   useEffect(() => {
     const abasPermitidasEnergia = isRepresentante
       ? ["energia", "caca-leads", "perfil", "terms", "minha-rede"]
@@ -1534,8 +1534,8 @@ export default function PartnerPortal({
           ...doc.data()
         } as Partner))
         .filter(p => p.isTeamMember === true || (p.plano && (p.plano.toUpperCase().includes("CONSULTOR") || p.plano.toUpperCase().includes("EQUIPE"))))
-        // Representantes de energia ficam em "Minha Rede", nunca na equipe financeira
-        .filter(p => !isRepresentanteComercial(p.plano) && !isAssessorEnergia(p.plano));
+        // Parceiros de energia ficam em "Minha Rede", nunca na equipe financeira
+        .filter(p => !isParceiroComercialEnergia(p.plano));
 
       const updatedTeamList = rawTeamList;
       setTeamMembers(updatedTeamList);
@@ -4513,7 +4513,7 @@ export default function PartnerPortal({
       // Só bloqueios manuais (ADM ou Master) impedem o login; ficar dias sem usar o sistema não bloqueia.
       if (contaInativa(matchedPartner)) {
         const isSubordinate = (!!matchedPartner.parentPartnerId || matchedPartner.isTeamMember === true || (matchedPartner.plano && (matchedPartner.plano.toUpperCase().includes("CONSULTOR") || matchedPartner.plano.toUpperCase().includes("EQUIPE"))))
-          && !isRepresentanteComercial(matchedPartner.plano) && !isAssessorEnergia(matchedPartner.plano);
+          && !isParceiroComercialEnergia(matchedPartner.plano);
         if (isSubordinate) {
           const masterNameText = matchedPartner.parentPartnerNome ? `com a sua Franquia Master (${matchedPartner.parentPartnerNome})` : "com o seu Franqueado Master";
           setErrorMsg(`Sua conta de consultor está inativa. Entre em contato ${masterNameText} para reativar seu acesso.`);
@@ -4627,10 +4627,10 @@ export default function PartnerPortal({
         plano: regPlan,
         authUid: newAuthUid,
         aceitouTermos: regAcceptedTerms,
-        status: isAfiliado || isAssessorEnergia(regPlan) ? "ativo" : "novo",
+        status: isAfiliado || isParceiroComercialEnergia(regPlan) ? "ativo" : "novo",
         interesse: "ser parceiro",
         isTeamMember: false,
-        duracaoDias: isAssessorEnergia(regPlan) ? 36500 : 3, // Assessor de Energia é gratuito; demais têm teste de 3 dias
+        duracaoDias: isParceiroComercialEnergia(regPlan) ? 36500 : 3, // Parceiro Comercial é gratuito; demais têm teste de 3 dias
         dataCriacao: new Date().toISOString(),
         parentPartnerId: savedRefId,
         parentPartnerNome: savedRefNome
@@ -5614,10 +5614,10 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
               <div className="flex items-center gap-2">
                 <h1 className="font-extrabold text-lg tracking-tight text-white">PROSFEC</h1>
                 <span className="bg-emerald-500/20 text-[#00A86B] text-[11px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-md border border-emerald-500/30">
-                  Parceiros
+                  {modoEnergy ? "Energy" : "Parceiros"}
                 </span>
               </div>
-              <p className="text-[11px] uppercase font-bold tracking-wider text-emerald-400/90 mt-0.5">Portal de Parceiros e Consultores</p>
+              <p className="text-[11px] uppercase font-bold tracking-wider text-emerald-400/90 mt-0.5">{modoEnergy ? "Portal do Assessor de Energia" : "Portal de Parceiros e Consultores"}</p>
             </div>
           </div>
 
@@ -5716,28 +5716,30 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                   
                   <div className="space-y-4">
                     <span className="bg-emerald-500/20 text-emerald-300 font-black text-[9px] uppercase tracking-widest px-2.5 py-1 rounded-full w-fit block">
-                      ÁREA DO PARCEIRO
+                      {modoEnergy ? "PROSFEC ENERGY" : "ÁREA DO PARCEIRO"}
                     </span>
                     <h3 className="font-display font-extrabold text-2xl leading-tight">
-                      Ganhe comissões indicando o Pronampe
+                      {modoEnergy ? "Portal do Assessor de Energia" : "Ganhe comissões indicando o Pronampe"}
                     </h3>
                     <p className="text-emerald-200 text-xs leading-relaxed">
-                      Monetize sua rede de contatos e acompanhe leads qualificados em tempo real de forma profissional.
+                      {modoEnergy
+                        ? "Acompanhe seus leads de energia solar, propostas e comissões em um só lugar."
+                        : "Monetize sua rede de contatos e acompanhe leads qualificados em tempo real de forma profissional."}
                     </p>
                   </div>
 
                   <div className="space-y-3 pt-6 border-t border-emerald-800/40">
                     <div className="flex items-center gap-2 text-xs">
                       <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span>Comissão de até 3,0%</span>
+                      <span>{modoEnergy ? "Cadastro gratuito, sem mensalidade" : "Comissão de até 3,0%"}</span>
                     </div>
                     <div className="flex items-center gap-2 text-xs">
                       <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span>CRM de Leads Exclusivo</span>
+                      <span>{modoEnergy ? "Comissão por contrato fechado" : "CRM de Leads Exclusivo"}</span>
                     </div>
                     <div className="flex items-center gap-2 text-xs">
                       <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span>Suporte Operacional Direto</span>
+                      <span>{modoEnergy ? "Mesa de Operações ao seu lado" : "Suporte Operacional Direto"}</span>
                     </div>
                   </div>
                 </div>
@@ -5803,12 +5805,15 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                           Entrar no Portal
                         </button>
                         <button
-                          onClick={() => { setIsRegistering(true); setErrorMsg(null); setSuccessMsg(null); }}
+                          onClick={() => {
+                            if (modoEnergy && onCriarContaEnergy) { onCriarContaEnergy(); return; }
+                            setIsRegistering(true); setErrorMsg(null); setSuccessMsg(null);
+                          }}
                           className={`text-sm font-extrabold pb-2 border-b-2 transition-all cursor-pointer ${
                             isRegistering ? "border-[#00A86B] text-[#0A3D2E]" : "border-transparent text-slate-400 hover:text-slate-600"
                           }`}
                         >
-                          Cadastrar-se como Parceiro
+                          {modoEnergy ? "Criar conta gratuita" : "Cadastrar-se como Parceiro"}
                         </button>
                       </div>
 
@@ -6186,62 +6191,23 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                 {renderNotificationsBell("relative")}
               </header>
 
-              {/* Aceite obrigatório dos termos do Assessor de Energia */}
+              {/* Aceite obrigatório do Contrato de Parceria Comercial */}
               {isRepresentante && currentPartner && isProfileComplete(currentPartner) && !(currentPartner as any).contratoParceriaComercialAceitoEm && (
                 <AceiteContratoModal key="rep" titulo="Contrato de Parceria Comercial e Termo de Adesão — PROSFEC Energy" salvando={salvandoAceiteEnergia} onAceitar={registrarAceiteRepresentante}>
                   <ContratoParceriaComercialEnergia parceiro={currentPartner as any} />
                 </AceiteContratoModal>
               )}
-              {isAssessorCapacitacao && currentPartner && isProfileComplete(currentPartner) && (() => {
-                const cp: any = currentPartner;
-                const prestador = { nome: cp.nome, cpf: cp.cpf, cnpj: cp.cnpj, email: cp.email, whatsapp: cp.whatsapp, cidade: cp.cidade };
-                if (!cp.termoCapacitacaoEnergiaAceitoEm) {
-                  return (
-                    <AceiteContratoModal key="cap" titulo="Termo de Capacitação Inicial e Prática Comercial" salvando={salvandoAceiteEnergia} onAceitar={() => registrarAceiteEnergia("termoCapacitacaoEnergiaAceitoEm")}>
-                      <TermoCapacitacaoEnergia prestador={prestador} />
-                    </AceiteContratoModal>
-                  );
-                }
-                if (contratoDefinitivoLiberado(cp) && !cp.contratoPrestacaoEnergiaAceitoEm) {
-                  return (
-                    <AceiteContratoModal key="def" titulo="Contrato de Prestação de Serviços Comerciais Autônomos" salvando={salvandoAceiteEnergia} onAceitar={() => registrarAceiteEnergia("contratoPrestacaoEnergiaAceitoEm")}>
-                      {cp.avaliacaoEnergiaMensagem && (
-                        <div className="mb-4 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-xs text-emerald-900">
-                          <p className="font-extrabold mb-1">✅ Avaliação aprovada pela PROSFEC</p>
-                          <p className="whitespace-pre-line">{cp.avaliacaoEnergiaMensagem}</p>
-                        </div>
-                      )}
-                      <ContratoPrestacaoEnergia prestador={prestador} />
-                    </AceiteContratoModal>
-                  );
-                }
-                return null;
-              })()}
 
               {/* Scrollable Content */}
               <div className="flex-1 overflow-y-auto p-4 md:p-8">
                 <div className="max-w-6xl mx-auto space-y-6">
-                {isAssessorCapacitacao && currentPartner && (() => {
-                  const et = etapaAssessorEnergia(currentPartner);
-                  const msg = (currentPartner as any).avaliacaoEnergiaMensagem;
-                  if (et.etapa === "recusado") {
-                    return (
-                      <div className="rounded-xl border border-rose-300 bg-rose-50 p-4 text-xs text-rose-900 space-y-1">
-                        <p className="font-extrabold text-sm">Resultado da avaliação do período inicial</p>
-                        <p className="whitespace-pre-line">{msg || MSG_RECUSA_ENERGIA}</p>
-                        <p className="font-semibold pt-1">O cadastro de novos leads foi encerrado. Seus leads e comissões já registrados continuam disponíveis para consulta.</p>
-                      </div>
-                    );
-                  }
-                  if (et.etapa === "avaliacao_pendente") {
-                    return (
-                      <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 font-semibold">
-                        Período inicial de {DIAS_CAPACITACAO_ENERGIA} dias concluído! Sua atuação está em avaliação pela diretoria PROSFEC. Assim que aprovado, o Contrato de Prestação de Serviços será liberado aqui no seu painel.
-                      </div>
-                    );
-                  }
-                  return null;
-                })()}
+                {isEnergiaOnly && currentPartner && (currentPartner as any).avaliacaoEnergiaStatus === "recusado" && (
+                  <div className="rounded-xl border border-rose-300 bg-rose-50 p-4 text-xs text-rose-900 space-y-1">
+                    <p className="font-extrabold text-sm">Parceria encerrada</p>
+                    <p className="whitespace-pre-line">{(currentPartner as any).avaliacaoEnergiaMensagem || MSG_RECUSA_ENERGIA}</p>
+                    <p className="font-semibold pt-1">O cadastro de novos leads foi encerrado. Seus leads e comissões já registrados continuam disponíveis para consulta.</p>
+                  </div>
+                )}
                 {/* Unique Indicator Link Card */}
                 {!isEnergiaOnly && (
                 <div className="pf-tool bg-white text-slate-800 px-4 py-3 rounded-xl border border-slate-200 shadow-sm relative overflow-hidden">
@@ -9954,12 +9920,11 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                       <div className="bg-emerald-50 border border-emerald-100 p-4 rounded-xl text-xs text-emerald-800">Aceito eletronicamente em {new Date((currentPartner as any).contratoParceriaComercialAceitoEm).toLocaleString("pt-BR")}.</div>
                     </div>
                   )}
-                  {isAssessorCapacitacao && currentPartner && (() => {
+                  {currentPartner && ((currentPartner as any).termoCapacitacaoEnergiaAceitoEm || (currentPartner as any).contratoPrestacaoEnergiaAceitoEm) && (() => {
                     const cp: any = currentPartner;
                     const prestador = { nome: cp.nome, cpf: cp.cpf, cnpj: cp.cnpj, email: cp.email, whatsapp: cp.whatsapp, cidade: cp.cidade };
                     const capEm = cp.termoCapacitacaoEnergiaAceitoEm;
                     const defEm = cp.contratoPrestacaoEnergiaAceitoEm;
-                    const faltam = Math.max(0, DIAS_CAPACITACAO_ENERGIA - diasDesdeCapacitacao(capEm));
                     return (
                       <div className="space-y-4 pt-4 border-t border-slate-100">
                         {capEm && (
@@ -9970,11 +9935,6 @@ _A simulação acima é de caráter estritamente informativo e não constitui of
                             </div>
                             <div className="bg-emerald-50 border border-emerald-100 p-4 rounded-xl text-xs text-emerald-800">Aceito eletronicamente em {new Date(capEm).toLocaleString("pt-BR")}.</div>
                           </>
-                        )}
-                        {capEm && !defEm && faltam > 0 && (
-                          <div className="bg-amber-50 border border-amber-200 p-4 rounded-xl text-xs text-amber-900 font-semibold">
-                            Período de capacitação e avaliação: faltam {faltam} dia(s) para a liberação do Contrato de Prestação de Serviços.
-                          </div>
                         )}
                         {defEm && (
                           <>

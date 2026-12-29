@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Criar a entrada exclusiva `/parceiro-energy`, redirecionar `/representantecomercial` e `/corretor-energia` mantendo o convite e unificar o perfil em Parceiro Comercial
+- [x] Testar perfil único, atualização dos cadastros antigos e link de convite (230 testes); conferir a página no computador e celular
+- [ ] Clicar em **Atualizar perfis antigos** (Leads Energia, só ADM) para regravar os cadastros antigos como Parceiro Comercial — ação do ADM com conta real
+
 - [x] Implementar bolinha azul de follow-up vencido no Kanban ADM, régua configurável (`configuracoes/regua_followup_energia`), baixa automática ao enviar Follow-up e mescla não destrutiva dos 16 modelos de Pendência e 5 de Follow-up
 - [x] Validar regras de horário comercial, prazos, prioridades, limite diário, esgotamento e modelos oficiais (219 testes) + conferência visual isolada (desktop/mobile, claro/escuro)
 - [ ] Conferir sinalização da bolinha azul, baixa e edição da régua com conta ADM real — sem sessão Firebase disponível

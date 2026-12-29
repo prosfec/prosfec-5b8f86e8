@@ -14,6 +14,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ClubedebeneficiosRouteImport } from './routes/clubedebeneficios'
 import { Route as CorretorEnergiaRouteImport } from './routes/corretor-energia'
 import { Route as EnergiasolarRouteImport } from './routes/energiasolar'
+import { Route as ParceiroEnergyRouteImport } from './routes/parceiro-energy'
 import { Route as ParceirosRouteImport } from './routes/parceiros'
 import { Route as RepresentantecomercialRouteImport } from './routes/representantecomercial'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
@@ -45,6 +46,11 @@ const CorretorEnergiaRoute = CorretorEnergiaRouteImport.update({
 const EnergiasolarRoute = EnergiasolarRouteImport.update({
   id: '/energiasolar',
   path: '/energiasolar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ParceiroEnergyRoute = ParceiroEnergyRouteImport.update({
+  id: '/parceiro-energy',
+  path: '/parceiro-energy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ParceirosRoute = ParceirosRouteImport.update({
@@ -89,6 +95,7 @@ export interface FileRoutesByFullPath {
   '/clubedebeneficios': typeof ClubedebeneficiosRoute
   '/corretor-energia': typeof CorretorEnergiaRoute
   '/energiasolar': typeof EnergiasolarRoute
+  '/parceiro-energy': typeof ParceiroEnergyRoute
   '/parceiros': typeof ParceirosRoute
   '/representantecomercial': typeof RepresentantecomercialRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -103,6 +110,7 @@ export interface FileRoutesByTo {
   '/clubedebeneficios': typeof ClubedebeneficiosRoute
   '/corretor-energia': typeof CorretorEnergiaRoute
   '/energiasolar': typeof EnergiasolarRoute
+  '/parceiro-energy': typeof ParceiroEnergyRoute
   '/parceiros': typeof ParceirosRoute
   '/representantecomercial': typeof RepresentantecomercialRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -118,6 +126,7 @@ export interface FileRoutesById {
   '/clubedebeneficios': typeof ClubedebeneficiosRoute
   '/corretor-energia': typeof CorretorEnergiaRoute
   '/energiasolar': typeof EnergiasolarRoute
+  '/parceiro-energy': typeof ParceiroEnergyRoute
   '/parceiros': typeof ParceirosRoute
   '/representantecomercial': typeof RepresentantecomercialRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -134,6 +143,7 @@ export interface FileRouteTypes {
     | '/clubedebeneficios'
     | '/corretor-energia'
     | '/energiasolar'
+    | '/parceiro-energy'
     | '/parceiros'
     | '/representantecomercial'
     | '/sitemap.xml'
@@ -148,6 +158,7 @@ export interface FileRouteTypes {
     | '/clubedebeneficios'
     | '/corretor-energia'
     | '/energiasolar'
+    | '/parceiro-energy'
     | '/parceiros'
     | '/representantecomercial'
     | '/sitemap.xml'
@@ -162,6 +173,7 @@ export interface FileRouteTypes {
     | '/clubedebeneficios'
     | '/corretor-energia'
     | '/energiasolar'
+    | '/parceiro-energy'
     | '/parceiros'
     | '/representantecomercial'
     | '/sitemap.xml'
@@ -177,6 +189,7 @@ export interface RootRouteChildren {
   ClubedebeneficiosRoute: typeof ClubedebeneficiosRoute
   CorretorEnergiaRoute: typeof CorretorEnergiaRoute
   EnergiasolarRoute: typeof EnergiasolarRoute
+  ParceiroEnergyRoute: typeof ParceiroEnergyRoute
   ParceirosRoute: typeof ParceirosRoute
   RepresentantecomercialRoute: typeof RepresentantecomercialRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -221,6 +234,13 @@ declare module '@tanstack/react-router' {
       path: '/energiasolar'
       fullPath: '/energiasolar'
       preLoaderRoute: typeof EnergiasolarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/parceiro-energy': {
+      id: '/parceiro-energy'
+      path: '/parceiro-energy'
+      fullPath: '/parceiro-energy'
+      preLoaderRoute: typeof ParceiroEnergyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/parceiros': {
@@ -281,6 +301,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubedebeneficiosRoute: ClubedebeneficiosRoute,
   CorretorEnergiaRoute: CorretorEnergiaRoute,
   EnergiasolarRoute: EnergiasolarRoute,
+  ParceiroEnergyRoute: ParceiroEnergyRoute,
   ParceirosRoute: ParceirosRoute,
   RepresentantecomercialRoute: RepresentantecomercialRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,

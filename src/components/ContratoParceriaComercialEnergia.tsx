@@ -1,9 +1,5 @@
 import { CONTRATO_PARCERIA_COMERCIAL_LINHAS } from "@/lib/contratoParceriaComercial";
 
-export const PLANO_REPRESENTANTE_COMERCIAL = "Representante Comercial";
-export const isRepresentanteComercial = (plano?: string) =>
-  !!plano && plano.toUpperCase().includes("REPRESENTANTE COMERCIAL");
-
 export interface DadosRepresentante {
   nome?: string;
   cpf?: string;

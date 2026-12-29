@@ -46,8 +46,7 @@ import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "firebas
 import { toast } from "sonner";
 import { db, auth, createNotification, storage } from "../firebase";
 import { ref as storageRef, uploadBytes, getDownloadURL as storageGetUrl } from "firebase/storage";
-import { AdminAvaliacaoAssessorEnergia } from "./AdminAvaliacaoAssessorEnergia";
-import { etapaAssessorEnergia, ETAPA_ENERGIA_TONE } from "./AssessorEnergiaContratos";
+import { PLANO_PARCEIRO_COMERCIAL, PLANOS_ENERGIA_LEGADOS, URL_ACESSO_ENERGY, isParceiroComercialEnergia, montarAtualizacaoPerfilEnergia, nomePlanoParceiro } from "@/lib/perfilParceiroEnergia";
 import { PendenciaItem, SolicitacaoComissao } from "../types";
 import { 
   Users, 
@@ -266,6 +265,7 @@ interface Partner {
 
 export const getPlanName = (plano?: string) => {
   if (!plano) return "STARTER";
+  if (isParceiroComercialEnergia(plano)) return nomePlanoParceiro(plano);
   const p = plano.toUpperCase();
   if (p.includes("FRANQUIA") || p.includes("DIGITAL") || p.includes("MASTER")) {
     return "Master Partner";
@@ -322,12 +322,12 @@ export const getSubscriptionStatus = (partner: Partner) => {
   const isTeamMember = partner.isTeamMember === true || (partner.plano && (partner.plano.toUpperCase().includes("CONSULTOR") || partner.plano.toUpperCase().includes("EQUIPE")));
   const isAfiliado = !!(partner.plano && partner.plano.toUpperCase().includes("AFILIADO"));
 
-  if (partner.plano && (partner.plano.toUpperCase().includes("ASSESSOR DE ENERGIA") || partner.plano.toUpperCase().includes("REPRESENTANTE COMERCIAL")) && partner.statusManual !== "bloqueado" && partner.status !== "bloqueado") {
+  if (isParceiroComercialEnergia(partner.plano) && partner.statusManual !== "bloqueado" && partner.status !== "bloqueado") {
     return {
       status: "ativa" as const,
       daysLeft: 9999,
       expiryDate: new Date(Date.now() + 9999 * 24 * 60 * 60 * 1000),
-      formattedExpiry: "Isento (Assessor de Energia)",
+      formattedExpiry: "Isento (Parceiro Comercial)",
       isTrial: false,
       isExempt: true,
       isManualBlocked: false
@@ -522,6 +522,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
   const [fichaEnergiaLeadId, setFichaEnergiaLeadId] = useState<string | null>(null);
   const [detalheEnergiaLeadId, setDetalheEnergiaLeadId] = useState<string | null>(null);
   const [migrandoEnergiaLeadId, setMigrandoEnergiaLeadId] = useState<string | null>(null);
+  const [unificandoPerfisEnergia, setUnificandoPerfisEnergia] = useState(false);
   const [migrandoEnergiaSalvando, setMigrandoEnergiaSalvando] = useState(false);
   const [energiaFechamentoFatura, setEnergiaFechamentoFatura] = useState<string>("");
   const [energiaFechamentoComissao, setEnergiaFechamentoComissao] = useState<string>("");
@@ -1340,6 +1341,46 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
     } catch (err) {
       console.error("Erro ao alterar nível do parceiro:", err);
       toast.error("Erro ao alterar nível: " + (err instanceof Error ? err.message : String(err)));
+    }
+  };
+
+  // Atualiza só o nome do perfil dos cadastros antigos de energia para "Parceiro Comercial".
+  // Leads, comissões, rede, datas e aceites de contrato não são tocados.
+  const handleUnificarPerfisEnergia = async () => {
+    if (userRole !== "admin" || unificandoPerfisEnergia) return;
+    setUnificandoPerfisEnergia(true);
+    try {
+      const snap = await getDocs(query(collection(db, "parceiros"), where("plano", "in", [...PLANOS_ENERGIA_LEGADOS])));
+      const antigos = new Map<string, string>();
+      snap.docs.forEach(d => antigos.set(d.id, String(d.data()["plano"] || "")));
+      partners.forEach(p => { if (montarAtualizacaoPerfilEnergia(p.plano || "", "", "")) antigos.set(p.id, p.plano || ""); });
+      if (antigos.size === 0) {
+        toast.success("Todos os cadastros de energia já estão como Parceiro Comercial.");
+        return;
+      }
+      if (!window.confirm(`${antigos.size} cadastro(s) ainda estão com o nome antigo (Assessor de Energia ou Representante Comercial).\n\nAtualizar todos para "Parceiro Comercial"? Leads, comissões, rede e contratos aceitos não são alterados.`)) return;
+      const agora = new Date().toISOString();
+      const autor = auth.currentUser?.email || "admin";
+      const itens = [...antigos.entries()];
+      const atualizados = new Map<string, string>();
+      for (let i = 0; i < itens.length; i += 400) {
+        const batch = writeBatch(db);
+        const lote = itens.slice(i, i + 400);
+        lote.forEach(([id, planoAtual]) => {
+          const dados = montarAtualizacaoPerfilEnergia(planoAtual, agora, autor);
+          if (dados) batch.update(doc(db, "parceiros", id), { ...dados });
+        });
+        await batch.commit();
+        lote.forEach(([id]) => atualizados.set(id, PLANO_PARCEIRO_COMERCIAL));
+      }
+      setPartners(prev => prev.map(p => atualizados.has(p.id) ? { ...p, plano: PLANO_PARCEIRO_COMERCIAL } : p));
+      setSelectedPartner(prev => prev && atualizados.has(prev.id) ? { ...prev, plano: PLANO_PARCEIRO_COMERCIAL } : prev);
+      toast.success(`${atualizados.size} cadastro(s) atualizados para Parceiro Comercial.`);
+    } catch (err) {
+      console.error("Erro ao atualizar perfis antigos de energia:", err);
+      toast.error("Não foi possível atualizar todos os cadastros. Tente novamente; os já atualizados não são alterados de novo.");
+    } finally {
+      setUnificandoPerfisEnergia(false);
     }
   };
 
@@ -5141,25 +5182,25 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
               {activeTab === "leads_energia" && (
                 <div className="p-4 md:p-6 space-y-4">
                   <div className="flex justify-end">
+                    {userRole === "admin" && (
+                      <button
+                        type="button"
+                        disabled={unificandoPerfisEnergia}
+                        onClick={handleUnificarPerfisEnergia}
+                        className="mr-2 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-sm cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${unificandoPerfisEnergia ? "animate-spin" : ""}`} /> {unificandoPerfisEnergia ? "Atualizando..." : "Atualizar perfis antigos"}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
-                        navigator.clipboard.writeText("https://prosfec.com.br/corretor-energia");
-                        toast.success("Link de corretor copiado!");
+                        navigator.clipboard.writeText(URL_ACESSO_ENERGY);
+                        toast.success("Link de cadastro da PROSFEC Energy copiado!");
                       }}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm cursor-pointer"
                     >
-                      <Zap className="w-3.5 h-3.5" /> Copiar Link de Corretor
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText("https://prosfec.com.br/representantecomercial");
-                        toast.success("Link de representante copiado!");
-                      }}
-                      className="ml-2 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm cursor-pointer"
-                    >
-                      <Zap className="w-3.5 h-3.5" /> Copiar Link de Representante
+                      <Zap className="w-3.5 h-3.5" /> Copiar Link de Cadastro Energy
                     </button>
                   </div>
                   {/* Totais executivos */}
@@ -5820,17 +5861,6 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                 </div>
                               )}
                               
-                              {(partner.plano || "").toUpperCase().includes("ASSESSOR DE ENERGIA") && (() => {
-                                const et = etapaAssessorEnergia(partner);
-                                return (
-                                  <div className="pt-1 flex flex-wrap items-center gap-2">
-                                    <span className={`inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-md border ${ETAPA_ENERGIA_TONE[et.etapa]}`}>
-                                      ⚡ {et.label}
-                                    </span>
-                                  </div>
-                                );
-                              })()}
-
                               {/* Access Status Badge inside Card */}
                               <div className="pt-1">
                                 {(() => {
@@ -7812,10 +7842,8 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                         );
                       }
 
-                      const valorAtual = planoUpper.includes("REPRESENTANTE COMERCIAL")
-                        ? "Representante Comercial"
-                        : planoUpper.includes("ASSESSOR DE ENERGIA")
-                        ? "Assessor de Energia"
+                      const valorAtual = isParceiroComercialEnergia(selectedPartner.plano)
+                        ? PLANO_PARCEIRO_COMERCIAL
                         : planoUpper.includes("FRANQUIA") || planoUpper.includes("DIGITAL") || planoUpper.includes("MASTER") || planoUpper === "PLATINUM"
                           ? "MASTER PARTNER"
                           : planoUpper.includes("EXECUTIVE") || planoUpper === "GOLD"
@@ -7840,8 +7868,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                             <option value="STARTER">Starter</option>
                             <option value="Executive Partner PROSFEC">Executive Partner PROSFEC</option>
                             <option value="MASTER PARTNER">Master Partner</option>
-                            <option value="Assessor de Energia">Assessor de Energia (Gratuito)</option>
-                            <option value="Representante Comercial">Representante Comercial (Gratuito)</option>
+                            <option value={PLANO_PARCEIRO_COMERCIAL}>Parceiro Comercial (Gratuito)</option>
                           </select>
                         </div>
                       );
@@ -8155,18 +8182,6 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                 </div>
               </div>
 
-              {(selectedPartner.plano || "").toUpperCase().includes("ASSESSOR DE ENERGIA") && (
-                <AdminAvaliacaoAssessorEnergia
-                  partner={selectedPartner}
-                  leadsEnergia={leadsEnergia}
-                  onUpdated={(updates) => {
-                    const id = selectedPartner.id;
-                    setPartners(prev => prev.map(p => p.id === id ? { ...p, ...updates } as any : p));
-                    setSelectedPartner(prev => prev && prev.id === id ? ({ ...prev, ...updates } as any) : prev);
-                  }}
-                />
-              )}
-
               {/* Referred Leads by this Partner & Team Operation */}
               <div className="space-y-3">
                 <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
@@ -8175,7 +8190,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                 <div className="border border-slate-150 p-4 rounded-xl bg-white shadow-xs space-y-3">
                   {(() => {
                     const planoOperacao = (selectedPartner.plano || "").toUpperCase();
-                    const perfilEnergia = planoOperacao.includes("ASSESSOR DE ENERGIA") || planoOperacao.includes("REPRESENTANTE COMERCIAL");
+                    const perfilEnergia = isParceiroComercialEnergia(selectedPartner.plano);
                     const blocoSolar = (() => {
                       const solares = leadsEnergia
                         .filter((l: any) => l.parceiroId === selectedPartner.id)

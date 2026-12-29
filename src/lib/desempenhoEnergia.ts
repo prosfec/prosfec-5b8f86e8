@@ -1,3 +1,4 @@
+import { isParceiroComercialEnergia } from "./perfilParceiroEnergia";
 export type StatusFunil = "novo" | "atendimento" | "concluido" | "arquivado";
 
 export function statusFunil(lead: any): StatusFunil {
@@ -38,7 +39,7 @@ export function rankingEquipe(partners: any[], leads: any[], criterio: CriterioR
     (porParceiro.get(l.parceiroId) || porParceiro.set(l.parceiroId, []).get(l.parceiroId)!).push(l);
   }
   const linhas = (partners || [])
-    .filter(p => String(p.plano || "").toUpperCase().includes("ASSESSOR DE ENERGIA") || porParceiro.has(p.id))
+    .filter(p => isParceiroComercialEnergia(String(p.plano || "")) || porParceiro.has(p.id))
     .map(p => ({ partner: p, ...resumoLeads(porParceiro.get(p.id) || []) }));
   const chave = (r: (typeof linhas)[number]) =>
     criterio === "painel" ? [r.painel, r.funil.concluido] : [r.funil.concluido, r.kwhConcluido];
