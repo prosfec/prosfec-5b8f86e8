@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "run_id": "01a2c323-48b4-71b0-953b-2e75a12f1057",
+  "refreshed_at": "2026-12-29T18:53:32.962428658Z",
+  "nudged_at": "2026-12-29T18:28:02.011Z",
+  "title": "Próximos passos: empresas reduzem custos com energia solar",
+  "period": "22 a 29 de dezembro de 2026",
+  "window": {
+    "from": "2026-12-22",
+    "to": "2026-12-29",
+    "visits": 468
+  },
+  "reports": [],
+  "steps": [
+    {
+      "id": "analysis-form-first-on-solar-page",
+      "lane": "drop-off",
+      "title": "Leve o pedido de análise para o topo da página de energia solar",
+      "status": "open",
+      "why": "Nenhuma das 58 visitas à página de energia solar enviou o pedido de análise nos últimos 7 dias.",
+      "problem": "Empresas visitam a página de energia solar e não pedem análise",
+      "cause": "A provável causa é que o formulário fica na 7ª de 9 seções e o botão principal do topo leva a textos explicativos, não ao pedido.",
+      "kind": "change",
+      "source": "user-behavior",
+      "target": {
+        "metric": "Leads de energia solar movidos para Concluído a cada mês",
+        "window_days": 30
+      },
+      "cta": "Trazer o pedido para o topo",
+      "change": "Coloque um pedido curto de análise logo no topo, para a empresa pedir sem rolar a página.",
+      "message": "Quero levar o pedido de análise para o topo da página de energia solar. Nenhuma das 58 visitas da última semana enviou o pedido. Passo analysis-form-first-on-solar-page do arquivo .lovable/north-star/next-steps.json.",
+      "journey_step": "Enviou o pedido de análise",
+      "context": "Visitas de 22/12 a 29/12/2026: 58 visitas abriram /energiasolar, 14 clicaram em algo na página, 0 clicaram no botão de envio do formulário de análise; tempo de atenção mediano 10 s por visita (51 medidas). Semanas anteriores: 1 visita clicou em enviar de 8/12 a 15/12 (107 visitas na página) e 4 de 15/12 a 22/12. O formulário FormularioAnaliseEnergia está na seção #analise, a 7ª de 9 em EnergiaSolarLanding; o botão principal do topo leva a #mercado. Manter o formulário completo, o anexo opcional da conta e o vínculo do assessor pelo convite (ref). Menos de 100 visitas: tratar como sinal, não como taxa."
+    },
+    {
+      "id": "fix-admin-panel-crash",
+      "lane": "polish",
+      "title": "Impeça o painel administrativo de quebrar a tela",
+      "status": "open",
+      "why": "6 das 38 visitas ao painel administrativo tiveram a tela quebrada por um erro nos últimos 7 dias.",
+      "problem": "A Mesa perde a tela do painel ao levar leads até Concluído",
+      "cause": "A provável causa é um erro no painel que derruba a tela, e a equipe precisa recarregar antes de seguir com o lead.",
+      "kind": "change",
+      "source": "user-behavior",
+      "target": {
+        "metric": "Leads de energia solar movidos para Concluído a cada mês",
+        "window_days": 30
+      },
+      "cta": "Corrigir o painel",
+      "change": "Corrija o erro que derruba o painel, para a Mesa levar leads até Concluído sem recarregar.",
+      "message": "Quero corrigir o erro que quebra a tela do painel administrativo. Aconteceu em 6 das 38 visitas ao painel na última semana. Passo fix-admin-panel-crash do arquivo .lovable/north-star/next-steps.json.",
+      "context": "Erros no navegador de 22/12 a 29/12/2026 em /admin: 'Minified React error #310' (mais hooks renderizados que na renderização anterior) em 6 de 38 visitas; não há achado aberto no Project monitoring. Procurar em AdminDashboard e nos componentes que ele carrega um hook chamado depois de um retorno antecipado ou dentro de condição. Também em /admin no computador: 20 de 50 medidas de deslocamento de layout (CLS) ruins. Os AbortError em /admin (28 e 16 visitas) parecem requisições canceladas ao sair da tela; confirmar no código antes de tratar."
+    },
+    {
+      "id": "same-consumption-reading-in-proposals",
+      "lane": "polish",
+      "title": "Faça a proposta ler o consumo com casas decimais do mesmo jeito",
+      "status": "open",
+      "problem": "Empresas podem receber desconto que não bate com seu consumo",
+      "cause": "Em Montar simulações, um consumo com casas decimais pode indicar uma faixa de desconto diferente da que corresponde ao consumo impresso na proposta.",
+      "kind": "change",
+      "source": "dreaming",
+      "cta": "Corrigir leitura do consumo",
+      "change": "Faça a recomendação, a proposta e o fechamento lerem o consumo informado da mesma maneira.",
+      "message": "Quero que a recomendação, a proposta e o fechamento leiam o consumo da mesma maneira. Um consumo com casas decimais pode escolher a faixa de desconto errada. Passo same-consumption-reading-in-proposals do arquivo .lovable/north-star/next-steps.json.",
+      "context": "Achado de código frágil 7AKBX6DDIHLLLA5N. Arquivos: src/components/AdminDashboard.tsx, src/components/PainelUsinasRecomendadas.tsx, src/lib/dadosSimulacaoProsfec.ts. O painel remove todos os pontos (999.5 kWh vira 9995 kWh para escolher a oferta) enquanto o PDF e o fechamento podem ler o ponto como decimal. Correção: compartilhar um único leitor de números solares entre os três caminhos, mantendo cada um responsável por recusar ou exibir entrada vazia. Mudança grande: confirmar com o dono antes."
+    },
+    {
+      "id": "reapply-loyalty-after-proposal-edits",
+      "lane": "polish",
+      "title": "Peça para reaplicar a fidelidade ao editar a proposta",
+      "status": "open",
+      "problem": "Propostas editadas podem manter a fidelidade da seleção anterior",
+      "cause": "Depois de mudar a usina, a distribuidora ou o consumo em Montar simulações, a proposta pode continuar mostrando a fidelidade da seleção anterior.",
+      "kind": "change",
+      "source": "dreaming",
+      "cta": "Reaplicar a fidelidade",
+      "change": "Ao mudar usina, distribuidora ou consumo, peça à Mesa para reaplicar ou confirmar o desconto.",
+      "message": "Quero que a proposta peça para reaplicar a recomendação quando eu mudar usina, distribuidora ou consumo. Hoje ela pode manter a fidelidade da seleção anterior. Passo reapply-loyalty-after-proposal-edits do arquivo .lovable/north-star/next-steps.json.",
+      "context": "Achado de código frágil 4S4OEM5D7FJ6BEMQ. Arquivos: src/components/ModalCriarSimulacaoEnergia.tsx, src/lib/simulacoesEnergia.ts. Correção: invalidar as opções de fidelidade copiadas quando a usina, a distribuidora ou o consumo da oferta mudarem, e pedir ao operador que reaplique a recomendação ou confirme um desconto manual. Mudança pequena."
+    },
+    {
+      "id": "faster-partner-portal-on-phones",
+      "lane": "speed",
+      "title": "Deixe o painel do parceiro mais rápido no celular",
+      "status": "open",
+      "why": "42 de 97 toques medidos no celular no painel do parceiro demoraram demais para responder.",
+      "problem": "Parceiros esperam a tela responder a cada toque no celular",
+      "cause": "No painel do parceiro, a tela demora a reagir aos toques no celular, o que atrasa cadastrar e acompanhar leads.",
+      "kind": "change",
+      "source": "user-behavior",
+      "cta": "Acelerar o painel no celular",
+      "change": "Faça o painel do parceiro responder rápido aos toques no celular, para cadastrar leads sem espera.",
+      "message": "Quero deixar o painel do parceiro mais rápido no celular. 42 de 97 toques medidos no celular demoraram demais para responder. Passo faster-partner-portal-on-phones do arquivo .lovable/north-star/next-steps.json.",
+      "context": "Velocidade real em /parceiros, últimos 7 dias, celular: INP p75 614 ms, 42 de 97 medidas ruins (página marcada como lenta); FCP 46 de 188 ruins; LCP 16 de 146 ruins. No computador o INP está bom (p75 168 ms). /parceiros teve 264 visitas na semana, 151 com cliques. PartnerPortal tem cerca de 14 mil linhas: dividir o que renderiza a cada toque e adiar o que não aparece na tela. Também houve falha ao carregar partes da página após publicação (4 visitas): recarregar a página quando um módulo novo não for encontrado."
+    },
+    {
+      "id": "one-commission-total-for-partners",
+      "lane": "polish",
+      "title": "Mostre ao parceiro a mesma comissão liberada nas duas telas",
+      "status": "open",
+      "problem": "Parceiros podem ver comissão liberada que não bate com o saque",
+      "cause": "O valor de comissão liberada que o parceiro vê pode não bater com o valor disponível para saque de vendas, o que gera dúvida sobre o que vai receber.",
+      "kind": "change",
+      "source": "dreaming",
+      "cta": "Igualar os valores",
+      "change": "Use o mesmo total de comissões liberadas nas duas telas e desconte do saldo os saques já pedidos.",
+      "message": "Quero que o parceiro veja o mesmo total de comissão liberada no financeiro e no saque. Hoje os dois valores são calculados separadamente e podem não bater. Passo one-commission-total-for-partners do arquivo .lovable/north-star/next-steps.json.",
+      "context": "Achado de código frágil OE73PRZ4EBSDYY7P. Arquivo: src/components/PartnerPortal.tsx. Correção: fazer a visão financeira e o saque usarem um único cálculo de comissões de vendas pagas e pendentes, e só então descontar os saques para o saldo disponível. Mudança pequena."
+    },
+    {
+      "id": "run-deep-security-scan",
+      "lane": "launch",
+      "title": "Faça uma verificação de segurança completa no app",
+      "status": "open",
+      "problem": "O app nunca passou por uma verificação de segurança completa",
+      "cause": "O app guarda dados de empresas e parceiros com acesso por login; a verificação confere se alguém consegue ver ou mudar dados de outra pessoa.",
+      "kind": "change",
+      "source": "security-scan",
+      "cta": "Verificar a segurança",
+      "change": "Rode a verificação completa de segurança, para saber se os dados das empresas estão protegidos.",
+      "message": "Quero rodar a verificação completa de segurança do app. Ela nunca foi feita e o app guarda dados de empresas e parceiros. Passo run-deep-security-scan do arquivo .lovable/north-star/next-steps.json.",
+      "context": "Última verificação profunda de segurança: nunca. O app tem login de parceiros e da equipe, páginas públicas por link de proposta e de contrato e recebe contas de luz pelo formulário público. Rodar a verificação profunda de segurança e listar o que ela apontar."
+    },
+    {
+      "id": "marketing-plan-for-solar-companies",
+      "lane": "reach",
+      "title": "Escolha um canal de divulgação para atrair empresas à página solar",
+      "status": "open",
+      "why": "365 das 468 visitas da semana chegaram sem origem conhecida e 20 vieram do Google.",
+      "problem": "Poucas empresas chegam à página de energia solar",
+      "cause": "Na última semana, 58 das 468 visitas abriram a página de energia solar, quase todas por link direto, sem um canal de divulgação próprio.",
+      "kind": "change",
+      "source": "growth",
+      "cta": "Escolher um canal",
+      "change": "Escolha um canal onde empresas buscam reduzir a conta de luz e publique nele a página solar.",
+      "message": "Quero escolher um canal de divulgação para levar empresas à página de energia solar. Só 58 das 468 visitas da semana abriram essa página. Passo marketing-plan-for-solar-companies do arquivo .lovable/north-star/next-steps.json.",
+      "context": "Origens de 22/12 a 29/12/2026: 365 visitas diretas, 60 de prosfec.com.br, 20 do Google, 8 do WhatsApp, poucas do Instagram e Facebook. /energiasolar teve 58 visitas, contra 871 visitas no total na semana anterior. Não há documentos de marketing no projeto. Usar a skill marketing para escolher a próxima ação; fazer depois do passo analysis-form-first-on-solar-page."
+    }
+  ]
+}
