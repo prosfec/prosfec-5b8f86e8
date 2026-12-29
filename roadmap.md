@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Valorizar somente o cadastro Energy com imagem solar e vantagens, Clube de Benefícios e Academy, sem alterar login nem cadastro
+- [x] Conferir apresentação, imagem, formulário, aceite e retorno ao login no computador/celular; 230 testes passaram
+
 - [x] Criar a entrada exclusiva `/parceiro-energy`, redirecionar `/representantecomercial` e `/corretor-energia` mantendo o convite e unificar o perfil em Parceiro Comercial
 - [x] Testar perfil único, atualização dos cadastros antigos e link de convite (230 testes); conferir a página no computador e celular
 - [ ] Clicar em **Atualizar perfis antigos** (Leads Energia, só ADM) para regravar os cadastros antigos como Parceiro Comercial — ação do ADM com conta real

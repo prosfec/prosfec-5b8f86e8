@@ -14,6 +14,60 @@
   --color-energy-portal-accent: oklch(0.86 0.20 125);
   --color-energy-portal-action: oklch(0.42 0.09 160);
   --color-energy-portal-danger: oklch(0.52 0.18 25);
+  --color-energy-signup-ground: oklch(0.18 0.026 165);
+  --color-energy-signup-surface: oklch(0.235 0.026 165);
+  --color-energy-signup-line: oklch(0.36 0.026 165);
+  --color-energy-signup-accent: oklch(0.82 0.14 155);
+  --color-energy-signup-gold: oklch(0.88 0.09 85);
+}
+.energy-signup { background: var(--color-energy-signup-ground); color: var(--color-energy-portal-inverse); }
+.energy-signup > header { background: var(--color-energy-signup-ground); border-color: var(--color-energy-signup-line); }
+.energy-signup > footer { background: var(--color-energy-signup-ground); border-color: var(--color-energy-signup-line); color: var(--color-energy-portal-on-dark); }
+.energy-signup > main { padding: 40px 32px 48px; align-items: flex-start; }
+.energy-signup-layout { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 32px; max-width: 1200px; width: 100%; margin-inline: auto; align-items: start; }
+.energy-signup-presentation { min-width: 0; }
+.energy-signup-photo-wrap { position: relative; isolation: isolate; overflow: hidden; border-radius: 24px; min-height: 425px; background: var(--color-energy-signup-ground); }
+.energy-signup-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+.energy-signup-photo-shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, color-mix(in oklch, var(--color-energy-signup-ground) 20%, transparent), color-mix(in oklch, var(--color-energy-signup-ground) 88%, transparent)); }
+.energy-signup-photo-content { padding: 42px 34px 65px; }
+.energy-signup-eyebrow { display: block; font-size: 9px; font-weight: 800; letter-spacing: .16em; color: var(--color-energy-signup-gold); }
+.energy-signup-photo-content h2 { font-size: clamp(30px, 3vw, 40px); font-weight: 800; letter-spacing: -.045em; line-height: 1.16; margin-top: 32px; max-width: 480px; text-wrap: balance; }
+.energy-signup-photo-content em { font-style: normal; color: var(--color-energy-signup-gold); }
+.energy-signup-photo-content > p { font-size: 13px; line-height: 1.8; max-width: 400px; margin-top: 20px; }
+.energy-signup-free { display: inline-flex; align-items: center; gap: 8px; border: 1px solid color-mix(in oklch, var(--color-energy-signup-accent) 35%, transparent); border-radius: 30px; background: color-mix(in oklch, var(--color-energy-signup-ground) 80%, transparent); color: var(--color-energy-signup-accent); padding: 9px 13px; margin-top: 24px; font-size: 10px; font-weight: 700; }
+.energy-signup-photo-label { position: absolute; bottom: 18px; inset-inline: 34px; display: flex; align-items: center; gap: 7px; font-size: 8px; letter-spacing: .1em; color: var(--color-energy-portal-on-dark); }
+.energy-signup-photo-label > span { width: 5px; height: 5px; background: var(--color-energy-signup-accent); border-radius: 50%; }
+.energy-signup-photo-label > svg { margin-left: auto; }
+.energy-signup-benefits { padding: 30px 4px 0; }
+.energy-signup-benefits-heading > span { font-size: 8px; letter-spacing: .13em; color: var(--color-energy-signup-accent); font-weight: 800; }
+.energy-signup-benefits-heading > p { margin-top: 8px; font-size: 20px; font-weight: 650; letter-spacing: -.02em; }
+.energy-signup-benefit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 22px; margin-top: 24px; }
+.energy-signup-benefit { display: flex; gap: 12px; align-items: flex-start; }
+.energy-signup-benefit-icon { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; border: 1px solid var(--color-energy-signup-line); border-radius: 11px; color: var(--color-energy-signup-accent); background: var(--color-energy-signup-surface); }
+.energy-signup-benefit h3 { font-size: 12px; font-weight: 750; line-height: 1.5; }
+.energy-signup-benefit p { margin-top: 5px; font-size: 11px; line-height: 1.8; color: var(--color-energy-portal-on-dark); }
+.energy-signup-autonomy { border-top: 1px solid var(--color-energy-signup-line); padding-top: 18px; margin-top: 26px; font-size: 10px; line-height: 1.8; color: var(--color-energy-portal-on-dark); }
+.energy-signup-form-card { min-width: 0; background: var(--color-energy-signup-surface); border-color: var(--color-energy-signup-line); box-shadow: 0 20px 60px color-mix(in oklch, var(--color-energy-signup-ground) 65%, transparent); }
+.energy-signup-form-card input:not([type="checkbox"]) { background: var(--color-energy-signup-ground); border-color: var(--color-energy-signup-line); }
+.energy-signup-form-card input:not([type="checkbox"]):focus { border-color: var(--color-energy-signup-accent); }
+@media (max-width: 900px) {
+  .energy-signup > main { padding: 24px 20px 32px; }
+  .energy-signup-layout { grid-template-columns: minmax(0, 1fr); max-width: 620px; gap: 24px; }
+  .energy-signup-photo-wrap { min-height: 0; }
+  .energy-signup-photo-content { padding: 30px 26px 56px; }
+  .energy-signup-photo-content h2 { margin-top: 22px; font-size: 34px; }
+  .energy-signup-benefits { padding-top: 22px; }
+}
+@media (max-width: 480px) {
+  .energy-signup > main { padding-inline: 14px; }
+  .energy-signup-photo-content { padding: 26px 22px 50px; }
+  .energy-signup-photo-content h2 { font-size: 30px; }
+  .energy-signup-photo-content > p { font-size: 12px; margin-top: 14px; }
+  .energy-signup-eyebrow { font-size: 8px; letter-spacing: .1em; }
+  .energy-signup-photo-label { inset-inline: 22px; font-size: 7px; letter-spacing: .04em; }
+  .energy-signup-benefit-grid { gap: 20px 14px; }
+  .energy-signup-benefit { flex-direction: column; gap: 8px; }
+  .energy-signup-benefit h3 { font-size: 12px; }
 }
 .energy-portal { background: var(--color-energy-portal-ground); color: var(--color-energy-portal-ink); font-family: Manrope, system-ui, sans-serif; letter-spacing: 0; }
 .energy-portal *, .energy-portal *::before, .energy-portal *::after { box-sizing: border-box; letter-spacing: 0; }

@@ -24,6 +24,7 @@ import { createUserWithEmailAndPassword } from "firebase/auth";
 import { db, auth, handleFirestoreError, OperationType } from "../firebase";
 import { TermosDeUsoContent } from "./TermosDeUsoContent";
 import { PLANO_PARCEIRO_COMERCIAL } from "@/lib/perfilParceiroEnergia";
+import ApresentacaoCadastroEnergy from "./ApresentacaoCadastroEnergy";
 
 interface UserRegistrationFormProps {
   onBackToHome: () => void;
@@ -307,7 +308,7 @@ export default function UserRegistrationForm({ onBackToHome, onGoToLogin, modoEn
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 flex flex-col justify-between font-sans selection:bg-emerald-500 selection:text-white relative overflow-x-hidden">
+    <div className={`min-h-screen bg-slate-900 text-slate-100 flex flex-col justify-between font-sans selection:bg-emerald-500 selection:text-white relative overflow-x-hidden ${modoEnergia ? "energy-signup" : ""}`}>
       {/* Dynamic Background Glow Elements */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[500px] bg-emerald-600/15 blur-[140px] pointer-events-none rounded-full" />
       <div className="absolute bottom-0 right-0 w-[600px] h-[400px] bg-teal-600/10 blur-[120px] pointer-events-none rounded-full" />
@@ -341,7 +342,8 @@ export default function UserRegistrationForm({ onBackToHome, onGoToLogin, modoEn
 
       {/* Main Content Area */}
       <main className="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-6 lg:p-8">
-        <div className="w-full max-w-xl mx-auto">
+        <div className={modoEnergia && !success ? "energy-signup-layout" : "w-full max-w-xl mx-auto"}>
+          {modoEnergia && !success && <ApresentacaoCadastroEnergy />}
           {success ? (
             /* Success Screen */
             <motion.div
@@ -406,7 +408,7 @@ export default function UserRegistrationForm({ onBackToHome, onGoToLogin, modoEn
             <motion.div
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
-              className="bg-slate-800/80 border border-slate-700/80 rounded-3xl p-6 sm:p-8 shadow-2xl backdrop-blur-xl space-y-6"
+              className={`bg-slate-800/80 border border-slate-700/80 rounded-3xl p-6 sm:p-8 shadow-2xl backdrop-blur-xl space-y-6 ${modoEnergia ? "energy-signup-form-card" : ""}`}
             >
               {/* Card Header */}
               <div className="space-y-2 text-center sm:text-left">
