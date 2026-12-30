@@ -172,6 +172,42 @@ describe("link do cliente — ponte do servidor", () => {
     expect(r.dados["visao"].mensagens.find((m: any) => m.tipo === "pendencia").documentos[0].aberto).toBe(false);
     expect(banco.lead?.["anotacoes"].at(-1).texto).toContain("Cliente substituiu Conta de luz");
   });
+  it("pendência de reenvio mantém a seleção bloqueada mesmo com arquivo antigo recebido", async () => {
+    const lead = leadBase();
+    lead["ficha"] = { tipo: "PF", nomeCompleto: "Marcos Silva", cpf: "529.982.247-25", email: "cliente@email.com", telefone: "98991234567", estadoCivil: "Casado(a)", profissao: "Comerciante" };
+    lead["documentos"].rgFrente = { url: url("rg1.pdf") };
+    lead["documentos"].rgVerso = { url: url("rg2.pdf") };
+    lead["documentosReenvio"] = { contaLuz: { notaId: "n1" } };
+    const { chamar, entrar } = montar(lead);
+    const sessao = await entrar();
+    expect(montarVisaoCliente(lead).pendenciasEscolha).toEqual(["Conta de luz"]);
+    expect((await chamar({ acao: "escolher", token: TOKEN, sessao, ofertaId: "o1" })).status).toBe(400);
+  });
+  it("uma gravação simultânea não sobrescreve mensagens da Mesa", async () => {
+    let lead = leadBase();
+    let versao = 1;
+    let conflito = false;
+    const store: StoreChatCliente = {
+      ler: async () => ({ dados: structuredClone(lead), versao: String(versao) }),
+      atualizar: async (_p, campos, lida) => {
+        if (campos["anotacoes"] && !conflito) {
+          conflito = true; lead["anotacoes"].push({ texto: "Resposta simultânea da Mesa", papel: "adm", data: "2026-12-30T12:00:00.000Z" }); versao++;
+          return false;
+        }
+        if (lida !== String(versao)) return false;
+        lead = { ...lead, ...structuredClone(campos) }; versao++; return true;
+      },
+      upload: async () => "", apagar: async () => undefined, secret: () => "teste", agora: () => Date.parse("2026-12-30T12:00:00.000Z"),
+    };
+    const app = express(); app.use(express.json()); registrarChatCliente(app, store);
+    const pedir = async (body: Record<string, unknown>) => {
+      const r: Response = await app.handle(new Request("https://prosfec.com.br/api/public/chat-cliente", { method: "POST", headers: { origin: "https://prosfec.com.br", "content-type": "application/json" }, body: JSON.stringify(body) }));
+      return { status: r.status, dados: await r.json() };
+    };
+    const sessao = (await pedir({ acao: "entrar", token: TOKEN, email: "cliente@email.com" })).dados.sessao;
+    expect((await pedir({ acao: "mensagem", token: TOKEN, sessao, texto: "Mensagem do cliente" })).status).toBe(200);
+    expect(lead["anotacoes"].slice(-2).map((n: Record<string, string>) => n["texto"])).toEqual(["Resposta simultânea da Mesa", "Mensagem do cliente"]);
+  });
   it("cliente só seleciona a proposta com ficha e documentos completos", async () => {
     const { chamar, entrar, banco } = montar();
     const sessao = await entrar();

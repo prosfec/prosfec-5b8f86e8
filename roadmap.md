@@ -2,7 +2,7 @@
 
 - [x] Criar link do cliente no mesmo Chat Operacional: e-mail, ficha, documentos pendentes e seleção da proposta
 - [x] E-mail obrigatório em novo lead e botão Link do cliente/Nota interna nos painéis ADM e parceiro
-- [ ] Finalizar proteções de concorrência, testes, regras do Firestore e entrega para publicação
+- [x] Finalizar proteções de concorrência, 245 testes, navegador desktop/mobile com dados simulados e entrega das regras completas + guia
 - [ ] Publicar as novas regras do Firestore no console — ação do usuário
 - [ ] Conferir envio e seleção com contas reais ADM/parceiro/cliente — depende da publicação das regras e de sessão Firebase
 
