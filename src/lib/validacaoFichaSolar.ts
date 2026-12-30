@@ -18,7 +18,7 @@ export function pendenciasFichaSolar(lead: LeadSolar): string[] {
   const docs = pj ? [...docsTitular, ["cartaoCnpj", "Cartão CNPJ"], ["contratoSocial", "Contrato Social ou CCMEI"]] : docsTitular;
   return [
     ...campos.filter(([key]) => !key || typeof ficha[key] !== "string" || !ficha[key].trim()).map(([, label]) => String(label)),
-    ...docs.filter(([key]) => !key || !urlPdfSegura(lead['documentos']?.[key]?.url)).map(([, label]) => String(label)),
+    ...docs.filter(([key]) => !key || !urlPdfSegura(lead['documentos']?.[key]?.url) || !!lead['documentosReenvio']?.[key]).map(([, label]) => String(label)),
   ];
 }
 export function pendenciasSolicitacaoSolar(lead: LeadSolar): string[] {

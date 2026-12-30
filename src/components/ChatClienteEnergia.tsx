@@ -8,25 +8,18 @@ const ARQUIVO_MAX = 15 * 1024 * 1024;
 
 class ErroChat extends Error { constructor(public status: number, mensagem: string) { super(mensagem); } }
 
-async function chamar(corpo: Record<string, unknown>): Promise<{ sessao?: string; visao: VisaoCliente }> {
+async function chamar(corpo: Record<string, unknown> | FormData): Promise<{ sessao?: string; visao: VisaoCliente }> {
   let resposta: Response;
   try {
-    resposta = await fetch("/api/public/chat-cliente", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+    resposta = await fetch("/api/public/chat-cliente", corpo instanceof FormData
+      ? { method: "POST", body: corpo }
+      : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
   } catch {
     throw new ErroChat(0, "Sem conexão. Verifique sua internet e tente novamente.");
   }
   const dados = await resposta.json().catch(() => null);
   if (!resposta.ok || !dados?.visao) throw new ErroChat(resposta.status, typeof dados?.error === "string" ? dados.error : "Não foi possível concluir agora. Tente novamente.");
   return dados;
-}
-
-function lerArquivo(arquivo: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const leitor = new FileReader();
-    leitor.onload = () => resolve(String(leitor.result).split(",")[1] || "");
-    leitor.onerror = () => reject(new Error("Não foi possível ler o arquivo."));
-    leitor.readAsDataURL(arquivo);
-  });
 }
 
 function dataHora(iso: string) {
@@ -80,11 +73,12 @@ export default function ChatClienteEnergia({ token }: { token: string }) {
 
   useEffect(() => { fim.current?.scrollIntoView({ block: "end" }); }, [totalMensagens, fase]);
 
-  async function agir(nome: string, corpo: Record<string, unknown>): Promise<boolean> {
+  async function agir(nome: string, corpo: Record<string, unknown> | FormData): Promise<boolean> {
     if (ocupado) return false;
     setOcupado(nome); setErro("");
     try {
-      const r = await chamar({ ...corpo, token, sessao });
+      if (corpo instanceof FormData) { corpo.set("token", token); corpo.set("sessao", sessao); }
+      const r = await chamar(corpo instanceof FormData ? corpo : { ...corpo, token, sessao });
       setVisao(r.visao);
       return true;
     } catch (e) {
@@ -128,10 +122,11 @@ export default function ChatClienteEnergia({ token }: { token: string }) {
     const chaveDoc = docAlvo.current;
     if (!arquivo || !chaveDoc) return;
     if (!TIPOS_ARQUIVO.includes(arquivo.type)) { setErro("Envie o documento em PDF ou foto (JPG, PNG ou WEBP)."); return; }
-    if (arquivo.size > ARQUIVO_MAX) { setErro("O arquivo excede 15 MB."); return; }
-    let base64 = "";
-    try { base64 = await lerArquivo(arquivo); } catch { setErro("Não foi possível ler o arquivo."); return; }
-    await agir(`doc:${chaveDoc}`, { acao: "documento", chave: chaveDoc, arquivo: { base64, tipo: arquivo.type, nome: arquivo.name } });
+    if (arquivo.size >= ARQUIVO_MAX || arquivo.size <= 0) { setErro("Envie um arquivo não vazio com menos de 15 MB."); return; }
+    const form = new FormData();
+    form.set("chave", chaveDoc);
+    form.set("arquivo", arquivo);
+    await agir(`doc:${chaveDoc}`, form);
   }
 
   async function escolher(oferta: OfertaCliente) {
@@ -226,6 +221,7 @@ export default function ChatClienteEnergia({ token }: { token: string }) {
         </header>
         <div className="cotacao-evento-body">
           {escolha && m.titulo && <p className="pendencia-evento-texto">{m.titulo}</p>}
+          <p className="pendencia-evento-texto">{m.texto}</p>
           <p className="cotacao-evento-meta">{escolha ? "Escolha registrada. A Mesa dará continuidade ao contrato." : "A Mesa está preparando as propostas para o seu perfil."}{dataHora(m.data) && ` · ${dataHora(m.data)}`}</p>
         </div>
       </article>;

@@ -43,7 +43,15 @@ function montar(lead: Record<string, any> | null = leadBase()) {
   app.use(express.json());
   registrarChatCliente(app, store);
   const chamar = async (corpo: Record<string, unknown>, origin = "https://prosfec.com.br") => {
-    const r: Response = await app.handle(new Request("https://prosfec.com.br/api/public/chat-cliente", { method: "POST", headers: { "content-type": "application/json", origin }, body: JSON.stringify(corpo) }));
+    let req: Request;
+    if (corpo["acao"] === "documento") {
+      const f = corpo["arquivo"] as { base64: string; tipo: string; nome: string };
+      const form = new FormData();
+      form.set("token", String(corpo["token"])); form.set("sessao", String(corpo["sessao"])); form.set("chave", String(corpo["chave"]));
+      form.set("arquivo", new Blob([Uint8Array.from(atob(f.base64), c => c.charCodeAt(0))], { type: f.tipo }), f.nome);
+      req = new Request("https://prosfec.com.br/api/public/chat-cliente", { method: "POST", headers: { origin }, body: form });
+    } else req = new Request("https://prosfec.com.br/api/public/chat-cliente", { method: "POST", headers: { "content-type": "application/json", origin }, body: JSON.stringify(corpo) });
+    const r: Response = await app.handle(req);
     return { status: r.status, dados: (await r.json()) as Record<string, any> };
   };
   const entrar = async () => (await chamar({ acao: "entrar", token: TOKEN, email: "Cliente@Email.com " })).dados["sessao"] as string;

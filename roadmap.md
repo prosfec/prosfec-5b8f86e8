@@ -1,5 +1,11 @@
 # Roadmap
 
+- [x] Criar link do cliente no mesmo Chat Operacional: e-mail, ficha, documentos pendentes e seleção da proposta
+- [x] E-mail obrigatório em novo lead e botão Link do cliente/Nota interna nos painéis ADM e parceiro
+- [ ] Finalizar proteções de concorrência, testes, regras do Firestore e entrega para publicação
+- [ ] Publicar as novas regras do Firestore no console — ação do usuário
+- [ ] Conferir envio e seleção com contas reais ADM/parceiro/cliente — depende da publicação das regras e de sessão Firebase
+
 - [x] Valorizar somente o cadastro Energy com imagem solar e vantagens, Clube de Benefícios e Academy, sem alterar login nem cadastro
 - [x] Conferir apresentação, imagem, formulário, aceite e retorno ao login no computador/celular; 230 testes passaram
 

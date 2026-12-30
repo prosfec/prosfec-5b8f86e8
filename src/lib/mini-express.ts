@@ -66,7 +66,10 @@ export function createApp(): MiniExpressApp {
     },
     handle: async (request: Request) => {
       const url = new URL(request.url);
-      const rawBody = ["GET", "HEAD"].includes(request.method) ? "" : await request.text();
+      // O chat do cliente envia documentos em multipart: preserva o Request para ler o arquivo
+      // sem converter em base64 e sem manter cópias grandes do corpo na memória.
+      const multipart = (request.headers.get("content-type") || "").includes("multipart/form-data");
+      const rawBody = ["GET", "HEAD"].includes(request.method) || multipart ? "" : await request.text();
 
       const headers: Record<string, any> = {};
       request.headers.forEach((value, key) => {
@@ -90,6 +93,7 @@ export function createApp(): MiniExpressApp {
         get: (name: string) => headers[name.toLowerCase()],
         body: undefined,
         rawBody,
+        rawRequest: request,
       };
 
       let resolveResponse: (r: Response) => void;

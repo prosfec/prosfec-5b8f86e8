@@ -7,7 +7,7 @@ import { CardPropostasChatEnergia } from "./CardPropostasChatEnergia";
 import { CardSolicitacaoCotacaoEnergia } from "./CardSolicitacaoCotacaoEnergia";
 import { CardFollowupMesaEnergia, CardPendenciaMesaEnergia, CardPropostaSelecionadaEnergia } from "./CardEventosChatEnergia";
 import { LinkClienteChatEnergia } from "./LinkClienteChatEnergia";
-import { documentosDaPendencia } from "../lib/chatClienteEnergia";
+import { documentosDaPendencia, documentosDoCliente, ROTULOS_DOCUMENTO, type ChaveDocumentoCliente } from "../lib/chatClienteEnergia";
 import { MensagensRapidasPendencia } from "./MensagensRapidasPendencia";
 import { ModalConfigReguaFollowup } from "./ModalConfigReguaFollowup";
 import { ModalMigrarLeadEnergia } from "./ModalMigrarLeadEnergia";
@@ -513,6 +513,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
   const [energiaSubTab, setEnergiaSubTab] = useState<"kanban" | "ciclo" | "ranking">("kanban");
   const [energiaNotaDraft, setEnergiaNotaDraft] = useState<Record<string, string>>({});
   const [energiaNotaInterna, setEnergiaNotaInterna] = useState<Record<string, boolean>>({});
+  const [energiaDocumentoPendencia, setEnergiaDocumentoPendencia] = useState<Record<string, string>>({});
   const [energiaAnexoDraft, setEnergiaAnexoDraft] = useState<Record<string, File | null>>({});
   const [energiaLinkDraft, setEnergiaLinkDraft] = useState<Record<string, string | undefined>>({});
   const [energiaSavingId, setEnergiaSavingId] = useState<string | null>(null);
@@ -3635,7 +3636,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
       const novoStatus = await runTransaction(db, async tx => {
         const snap = await tx.get(leadRef);
         if (!snap.exists()) throw new Error("Lead de energia não encontrado.");
-        const destino = statusAposLinkAssinatura(snap.data()?.status, !!linkAssinatura);
+        const destino = statusAposLinkAssinatura(snap.data()?.status, !!linkAssinatura && !energiaNotaInterna[leadId]);
         tx.update(leadRef, {
           anotacoes: destino ? arrayUnion(novaNota, notaStatus) : arrayUnion(novaNota),
           atualizadoEm: agora,
@@ -3701,10 +3702,12 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
       const agora = new Date().toISOString();
       const notaBase = categoria === "followup" ? criarNotaFollowupMesa(item, agora) : criarNotaPendenciaMesa(item, agora);
       // Pendência que cita documentos libera o reenvio desses itens pelo link do cliente.
-      const docsLiberados = categoria === "pendencia" ? documentosDaPendencia(notaBase.titulo, notaBase.texto) : [];
+      const documentoManual = energiaDocumentoPendencia[leadId] || "";
+      const docsLiberados: ChaveDocumentoCliente[] = categoria !== "pendencia" ? [] : documentoManual === "rgAmbos" ? ["rgFrente", "rgVerso"]
+        : documentoManual in ROTULOS_DOCUMENTO ? [documentoManual as ChaveDocumentoCliente] : documentosDaPendencia(notaBase.titulo, notaBase.texto);
       const novaNota = docsLiberados.length ? { ...notaBase, documentos: docsLiberados } : notaBase;
       const leadRef = doc(db, "leads_energia", leadId);
-      const novoFollowupEstado = await runTransaction(db, async tx => {
+      const resultadoPendencia = await runTransaction(db, async tx => {
         const snap = await tx.get(leadRef);
         if (!snap.exists()) throw new Error("Lead de energia não encontrado.");
         const atual = snap.data() as any;
@@ -3723,11 +3726,13 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
           ...(proxFollowup ? { followupEstado: proxFollowup } : {}),
           ...(docsLiberados.length ? { documentosReenvio: { ...(atual?.documentosReenvio || {}), ...Object.fromEntries(docsLiberados.map(c => [c, { notaId: novaNota.id, em: agora }])) } } : {}),
         });
-        return proxFollowup;
+        return { followup: proxFollowup, documentosReenvio: docsLiberados.length ? { ...(atual?.documentosReenvio || {}), ...Object.fromEntries(docsLiberados.map(c => [c, { notaId: novaNota.id, em: agora }])) } : atual?.documentosReenvio };
       });
+      const novoFollowupEstado = resultadoPendencia.followup;
       setLeadsEnergia(prev => prev.map((l: any) => l.id === leadId
-        ? { ...l, anotacoes: [...(Array.isArray(l.anotacoes) ? l.anotacoes : []), novaNota], atualizadoEm: agora, ultimaMovimentacaoMesaEm: agora, ultimaMovimentacaoMesaTexto: `${nome}: ${novaNota.titulo}`, vistoPeloAdmEm: agora, ...(novoFollowupEstado ? { followupEstado: novoFollowupEstado } : {}) }
+        ? { ...l, anotacoes: [...(Array.isArray(l.anotacoes) ? l.anotacoes : []), novaNota], atualizadoEm: agora, ultimaMovimentacaoMesaEm: agora, ultimaMovimentacaoMesaTexto: `${nome}: ${novaNota.titulo}`, vistoPeloAdmEm: agora, ...(novoFollowupEstado ? { followupEstado: novoFollowupEstado } : {}), ...(resultadoPendencia.documentosReenvio ? { documentosReenvio: resultadoPendencia.documentosReenvio } : {}) }
         : l));
+      if (categoria === "pendencia") setEnergiaDocumentoPendencia(prev => ({ ...prev, [leadId]: "" }));
       toast.success(`${nome} enviado ao parceiro.`);
     } catch (error) {
       console.error("Erro ao enviar pendência rápida:", error);
@@ -5722,6 +5727,14 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                 <label className="chat-nota-interna chat-nota-interna-mesa">
                                   <input type="checkbox" checked={!!energiaNotaInterna[lead.id]} onChange={(e) => setEnergiaNotaInterna(prev => ({ ...prev, [lead.id]: e.target.checked }))} />
                                   <span>Nota interna <small>(o cliente não vê)</small></span>
+                                </label>
+                                <label className="chat-documento-pendencia">
+                                  <span>Documento para reenvio na próxima pendência</span>
+                                  <select value={energiaDocumentoPendencia[lead.id] || ""} onChange={e => setEnergiaDocumentoPendencia(prev => ({ ...prev, [lead.id]: e.target.value }))}>
+                                    <option value="">Identificar pelo texto da mensagem</option>
+                                    {documentosDoCliente(lead).map(c => <option key={c} value={c}>{ROTULOS_DOCUMENTO[c]}</option>)}
+                                    <option value="rgAmbos">RG/CNH frente e verso</option>
+                                  </select>
                                 </label>
                                 <div className="chat-mensagens-rapidas" role="group" aria-label="Mensagens rápidas da Mesa">
                                   <MensagensRapidasPendencia disabled={energiaSavingId === lead.id} onEnviar={(item) => handleEnviarPendenciaRapida(lead.id, item)} />

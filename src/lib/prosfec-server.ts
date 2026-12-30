@@ -2723,7 +2723,7 @@ Retorne OBRIGATORIAMENTE um JSON puro (sem marcação markdown extra) com a segu
     }
   };
 
-  const uploadStorageRest = async (path: string, bytes: Uint8Array, contentType: string) => {
+  const uploadStorageRest = async (path: string, bytes: Uint8Array | Blob, contentType: string) => {
     const idToken = await getServiceIdToken();
     const bucket = (firebaseConfig as any).storageBucket;
     const r = await fetch(`https://firebasestorage.googleapis.com/v0/b/${bucket}/o?name=${encodeURIComponent(path)}`, {

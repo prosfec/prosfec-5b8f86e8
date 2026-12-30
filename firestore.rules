@@ -276,6 +276,7 @@ service cloud.firestore {
     function energiaFichaCompleta() {
       let f = resource.data.get('ficha', {});
       let d = resource.data.get('documentos', {});
+      let reenvio = resource.data.get('documentosReenvio', {});
       let pj = f.get('tipo', '') == 'PJ' || (f.get('tipo', '') != 'PF'
         && (resource.data.get('cnpj', '') != '' || resource.data.get('cnpjDetails', null) != null));
       return f.get('nomeCompleto', '') is string && f.get('nomeCompleto', '').size() > 0
@@ -284,10 +285,11 @@ service cloud.firestore {
         && f.get('telefone', '') is string && f.get('telefone', '').size() > 0
         && f.get('estadoCivil', '') is string && f.get('estadoCivil', '').size() > 0
         && f.get('profissao', '') is string && f.get('profissao', '').size() > 0
+        && !('contaLuz' in reenvio || 'rgFrente' in reenvio || 'rgVerso' in reenvio)
         && d.get('contaLuz', {}).get('url', '').matches('https://.+')
         && d.get('rgFrente', {}).get('url', '').matches('https://.+')
         && d.get('rgVerso', {}).get('url', '').matches('https://.+')
-        && (!pj || (f.get('razaoSocial', '').size() > 0 && f.get('cnpj', '').size() > 0
+        && (!pj || (!('cartaoCnpj' in reenvio || 'contratoSocial' in reenvio) && f.get('razaoSocial', '').size() > 0 && f.get('cnpj', '').size() > 0
           && d.get('cartaoCnpj', {}).get('url', '').matches('https://.+')
           && d.get('contratoSocial', {}).get('url', '').matches('https://.+')));
     }

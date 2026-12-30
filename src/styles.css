@@ -2568,3 +2568,5 @@ select option {
 .chat-cliente-compor button { display: grid; place-items: center; width: 46px; height: 46px; flex-shrink: 0; border-radius: 12px; cursor: pointer; background: var(--color-energy-signup-accent); color: var(--color-energy-signup-ground); }
 .chat-cliente-compor button:disabled { opacity: .45; cursor: not-allowed; }
 .chat-cliente-compor button svg { width: 18px; height: 18px; }
+.chat-documento-pendencia { flex: 1 1 100%; display: grid; gap: 5px; font-size: 11px; font-weight: 700; color: var(--color-simulation-ink); }
+.chat-documento-pendencia select { width: 100%; min-width: 0; min-height: 40px; padding: 8px 12px; border: 1px solid var(--color-simulation-border); border-radius: 10px; background: var(--color-simulation-surface); color: var(--color-simulation-ink); }

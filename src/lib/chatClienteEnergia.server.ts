@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { z } from "zod";
 import type { MiniExpressApp } from "./mini-express";
 import {
   JANELA_TENTATIVAS_MS, LIMITE_MENSAGENS_MINUTO, LIMITE_TENTATIVAS_EMAIL, LIMITE_TEXTO_CLIENTE, ROTULOS_DOCUMENTO, VALIDADE_SESSAO_MS,
@@ -13,7 +14,7 @@ export type StoreChatCliente = {
   ler: (path: string) => Promise<{ dados: Record<string, any>; versao: string } | null>;
   /** Grava só os campos informados se o documento ainda estiver na mesma versão; false em conflito. */
   atualizar: (path: string, campos: Record<string, unknown>, versao: string) => Promise<boolean>;
-  upload: (path: string, bytes: Uint8Array, contentType: string) => Promise<string>;
+  upload: (path: string, arquivo: Blob, contentType: string) => Promise<string>;
   apagar: (path: string) => Promise<void>;
   secret: () => string;
   agora?: () => number;
@@ -24,6 +25,12 @@ const ARQUIVO_MAX = 15 * 1024 * 1024;
 const LIMITE_DOCUMENTO_FIRESTORE = 700000;
 const ORIGENS = ["https://prosfec.com.br", "https://www.prosfec.com.br", "https://prosfec.lovable.app", "https://id-preview--aa418b68-b669-401a-9959-d84246bcbbb6.lovable.app", "http://localhost:8080"];
 const NEGADO = "Não foi possível confirmar o acesso. Confira o link e o e-mail informado.";
+const pedidoSchema = z.object({
+  acao: z.enum(["entrar", "carregar", "mensagem", "ficha", "documento", "escolher"]),
+  token: z.string().max(160), sessao: z.string().max(100).optional(),
+  email: z.string().max(254).optional(), texto: z.string().max(LIMITE_TEXTO_CLIENTE).optional(),
+  campos: z.record(z.string().max(254)).optional(), chave: z.string().max(30).optional(), ofertaId: z.string().max(100).optional(),
+});
 
 function assinaturaValida(bytes: Uint8Array, tipo: string) {
   const h = Array.from(bytes.slice(0, 12));
@@ -83,26 +90,43 @@ export function registrarChatCliente(app: MiniExpressApp, store: StoreChatClient
     res.set("Cache-Control", "no-store");
     try {
       if (!ORIGENS.includes(String(req.headers?.origin || ""))) return res.status(403).json({ error: "Abra o atendimento pelo link enviado pela PROSFEC Energy." });
-      if (String(req.rawBody || "").length > 21_000_000) return res.status(413).json({ error: "O arquivo excede 15 MB." });
-      const corpo = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
+      // Mensagens/dados pequenos via JSON. Arquivos em multipart, com leitura só do cabeçalho
+      // para validar o tipo real e envio do Blob ao armazenamento sem cópias base64.
+      if (String(req.rawBody || "").length > 20000 || Number(req.headers?.["content-length"] || 0) > ARQUIVO_MAX + 20000) return res.status(413).json({ error: "Envio acima do limite permitido." });
+      let corpo = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
+      let arquivoCliente: File | null = null;
+      if (String(req.headers?.["content-type"] || "").includes("multipart/form-data")) {
+        const form: FormData = await req.rawRequest.formData();
+        const arquivo = form.get("arquivo");
+        if (!arquivo || typeof arquivo === "string") return res.status(400).json({ error: "Selecione um documento para enviar." });
+        arquivoCliente = arquivo;
+        corpo = { acao: "documento", token: form.get("token"), sessao: form.get("sessao"), chave: form.get("chave") };
+      }
+      const pedido = pedidoSchema.safeParse(corpo);
+      if (!pedido.success) return res.status(400).json({ error: "Confira os dados enviados e tente novamente." });
+      corpo = pedido.data;
       const acao = String(corpo["acao"] || "");
       const iso = new Date(agora()).toISOString();
 
       if (acao === "entrar") {
         const email = String(corpo["email"] || "").trim().toLowerCase();
-        const atual = await abrir(corpo["token"]);
-        const esperado = emailDoLead(atual.lead);
-        const t = atual.lead["linkClienteTentativas"] && typeof atual.lead["linkClienteTentativas"] === "object" ? atual.lead["linkClienteTentativas"] : {};
-        const inicio = Date.parse(String(t["inicio"] || ""));
-        const naJanela = Number.isFinite(inicio) && agora() - inicio < JANELA_TENTATIVAS_MS;
-        const total = naJanela ? Number(t["total"]) || 0 : 0;
-        if (total >= LIMITE_TENTATIVAS_EMAIL) return res.status(429).json({ error: "Muitas tentativas. Aguarde alguns minutos ou peça um novo link ao seu consultor." });
-        if (!emailValido(email) || !emailValido(esperado) || !iguais(email, esperado)) {
-          await store.atualizar(caminho(atual.leadId), { linkClienteTentativas: { inicio: naJanela ? t["inicio"] : iso, total: total + 1 } }, atual.versao).catch(() => false);
-          return res.status(403).json({ error: NEGADO });
+        // Reserva uma tentativa no banco antes de conferir o e-mail. A trava de versão
+        // impede vários pedidos paralelos de contornarem o limite ou perderem a contagem.
+        for (let tentativa = 0; tentativa < 4; tentativa++) {
+          const atual = await abrir(corpo["token"]);
+          const esperado = emailDoLead(atual.lead);
+          const t = atual.lead["linkClienteTentativas"] && typeof atual.lead["linkClienteTentativas"] === "object" ? atual.lead["linkClienteTentativas"] : {};
+          const inicio = Date.parse(String(t["inicio"] || ""));
+          const naJanela = Number.isFinite(inicio) && agora() - inicio < JANELA_TENTATIVAS_MS;
+          const total = naJanela ? Number(t["total"]) || 0 : 0;
+          if (total >= LIMITE_TENTATIVAS_EMAIL) throw new Recusa(429, "Muitas tentativas. Aguarde alguns minutos ou peça um novo link ao seu consultor.");
+          const reservou = await store.atualizar(caminho(atual.leadId), { linkClienteTentativas: { inicio: naJanela ? t["inicio"] : iso, total: total + 1 } }, atual.versao);
+          if (!reservou) continue;
+          if (!emailValido(email) || !emailValido(esperado) || !iguais(email, esperado)) return res.status(403).json({ error: NEGADO });
+          const exp = agora() + VALIDADE_SESSAO_MS;
+          return res.json({ sessao: `${exp}.${assinar(atual.leadId, atual.codigo, esperado, exp)}`, visao: montarVisaoCliente(atual.lead) });
         }
-        const exp = agora() + VALIDADE_SESSAO_MS;
-        return res.json({ sessao: `${exp}.${assinar(atual.leadId, atual.codigo, esperado, exp)}`, visao: montarVisaoCliente(atual.lead) });
+        throw new Recusa(429, "Muitas tentativas simultâneas. Aguarde alguns instantes.");
       }
 
       if (acao === "carregar") {
@@ -134,15 +158,14 @@ export function registrarChatCliente(app: MiniExpressApp, store: StoreChatClient
 
       if (acao === "documento") {
         const chave = String(corpo["chave"] || "") as ChaveDocumentoCliente;
-        const f = (corpo["arquivo"] && typeof corpo["arquivo"] === "object" ? corpo["arquivo"] : {}) as Record<string, unknown>;
-        const tipo = String(f["tipo"] || "");
-        const base64 = String(f["base64"] || "");
-        if (!TIPOS[tipo] || !base64 || !/^[A-Za-z0-9+/=]+$/.test(base64)) return res.status(400).json({ error: "Envie o documento em PDF ou foto (JPG, PNG ou WEBP)." });
-        let bytes: Uint8Array;
-        try { bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0)); } catch { return res.status(400).json({ error: "Não foi possível ler o arquivo enviado." }); }
-        if (bytes.length > ARQUIVO_MAX) return res.status(413).json({ error: "O arquivo excede 15 MB." });
-        if (!assinaturaValida(bytes, tipo)) return res.status(400).json({ error: "O arquivo enviado não é um PDF ou imagem válida." });
-        const nome = String(f["nome"] || "documento").replace(/[^\w.\- ]/g, "_").slice(0, 100);
+        if (!arquivoCliente) return res.status(400).json({ error: "Selecione um documento para enviar." });
+        const tipo = arquivoCliente.type;
+        if (!TIPOS[tipo]) return res.status(400).json({ error: "Envie o documento em PDF ou foto (JPG, PNG ou WEBP)." });
+        if (arquivoCliente.size >= ARQUIVO_MAX || arquivoCliente.size <= 0) return res.status(413).json({ error: "Envie um arquivo não vazio com menos de 15 MB." });
+        const cabecalho = new Uint8Array(await arquivoCliente.slice(0, 12).arrayBuffer());
+        if (!assinaturaValida(cabecalho, tipo)) return res.status(400).json({ error: "O arquivo enviado não é um PDF ou imagem válida." });
+        const nome = String(arquivoCliente.name || "documento").replace(/[^\w.\- ]/g, "_").slice(0, 100);
+        const arquivoParaUpload = arquivoCliente;
         let enviado: { url: string; path: string } | null = null;
         let anterior = "";
         const liberado = (lead: LeadSolar) => {
@@ -153,8 +176,8 @@ export function registrarChatCliente(app: MiniExpressApp, store: StoreChatClient
           const novo = await gravar(corpo["token"], corpo["sessao"], async (lead, leadId) => {
             liberado(lead);
             if (!enviado) {
-              const path = `documentos_energia/${leadId}/${chave}_cliente_${agora()}.${TIPOS[tipo]}`;
-              enviado = { url: await store.upload(path, bytes, tipo), path };
+              const path = `documentos_energia/${leadId}/${chave}_cliente_${agora()}_${crypto.randomUUID()}.${TIPOS[tipo]}`;
+              enviado = { url: await store.upload(path, arquivoParaUpload, tipo), path };
             }
             const docs = lead["documentos"] && typeof lead["documentos"] === "object" ? lead["documentos"] : {};
             const antigo = String(docs[chave]?.path || "");
@@ -173,7 +196,9 @@ export function registrarChatCliente(app: MiniExpressApp, store: StoreChatClient
           return res.json({ visao: montarVisaoCliente(novo) });
         } catch (erro) {
           const orfao = enviado as { url: string; path: string } | null;
-          if (orfao) await store.apagar(orfao.path).catch(() => undefined);
+          // Uma resposta perdida pode ter sido confirmada no banco: nunca apagar nessa
+          // situação. Só descartar o upload quando a recusa é lógica e conhecida.
+          if (orfao && erro instanceof Recusa) await store.apagar(orfao.path).catch(() => undefined);
           throw erro;
         }
       }

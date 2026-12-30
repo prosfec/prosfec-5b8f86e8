@@ -8,7 +8,7 @@ const ICONES_CAMPO: Record<string, any> = {
   email: Mail, telefone: Phone, estadoCivil: Heart, profissao: Briefcase,
 };
 import { ref, uploadBytesResumable, getDownloadURL, deleteObject } from "firebase/storage";
-import { doc, updateDoc, arrayUnion } from "firebase/firestore";
+import { doc, updateDoc, arrayUnion, deleteField } from "firebase/firestore";
 import { db, storage } from "../firebase";
 import { toast } from "sonner";
 import { DISTRIBUIDORAS, identificarDistribuidora, nomeDistribuidora } from "../lib/catalogoUsinas";
@@ -206,14 +206,16 @@ export default function FichaLeadEnergiaModal({ lead, podeEditar, onClose, onUpd
       const registro = { url, path, nome: nomeArquivoSeguro(file.name), tipo: tipoArq, enviadoEm: new Date().toISOString() };
       const rotulo = (DOCS as any[]).find((d) => d.key === slot)?.label || "Arquivo adicional";
       const mov = movimento(`📎 Novo documento anexado: ${rotulo}.`);
-      await updateDoc(doc(db, "leads_energia", lead.id), { [`documentos.${slot}`]: registro, ...mov.updates });
+      await updateDoc(doc(db, "leads_energia", lead.id), { [`documentos.${slot}`]: registro, [`documentosReenvio.${slot}`]: deleteField(), ...mov.updates });
       if (anterior?.path) deleteObject(ref(storage, anterior.path)).catch(() => {});
       if (!montado.current) return;
       let novos: Record<string, any> = {};
       setDocumentos((prev) => (novos = { ...prev, [slot]: registro }));
       setEnviando(null);
       queueMicrotask(() => {
-        try { onUpdated?.({ documentos: { ...documentos, ...novos, [slot]: registro }, ...mov.local }); } catch (err) { console.error(err); }
+        try { const reenvio = { ...(lead?.documentosReenvio || {}) };
+        delete reenvio[slot];
+        onUpdated?.({ documentos: { ...documentos, ...novos, [slot]: registro }, documentosReenvio: reenvio, ...mov.local }); } catch (err) { console.error(err); }
       });
       toast.success("Documento anexado.");
     } catch (e) {
