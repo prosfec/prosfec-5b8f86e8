@@ -7,6 +7,7 @@ export const DIAS_MAX_PASSADO = 7;
 export interface QualificacaoInput {
   nomeDecisor: string;
   whatsapp: string;
+  email: string;
   mediaConta: string; // texto digitado, ex.: "3.850,00"
   dataAtendimento: string; // valor de <input type="datetime-local">
 }
@@ -14,6 +15,7 @@ export interface QualificacaoInput {
 export interface QualificacaoValida {
   nomeDecisor: string;
   whatsapp: string; // somente dígitos (11)
+  email: string; // minúsculo; libera o link do cliente no chat
   mediaContaReais: number;
   atendimentoEm: string; // ISO
 }
@@ -42,6 +44,9 @@ export function validarQualificacao(
   const fone = String(input.whatsapp || "").replace(/\D/g, "");
   if (fone.length !== 11 || fone[2] !== "9") erros.whatsapp = "Informe um celular com DDD: (XX) 9XXXX-XXXX.";
 
+  const email = String(input.email || "").trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) erros.email = "Informe o e-mail do cliente (ex.: nome@email.com).";
+
   const valor = parseReais(input.mediaConta);
   if (!(valor > CONTA_MINIMA_REAIS)) erros.mediaConta = `A média da conta deve ser maior que ${formatarReais(CONTA_MINIMA_REAIS)}.`;
 
@@ -55,7 +60,7 @@ export function validarQualificacao(
   }
 
   if (Object.keys(erros).length) return { ok: false, erros };
-  return { ok: true, dados: { nomeDecisor: nome, whatsapp: fone, mediaContaReais: valor, atendimentoEm: data.toISOString() } };
+  return { ok: true, dados: { nomeDecisor: nome, whatsapp: fone, email, mediaContaReais: valor, atendimentoEm: data.toISOString() } };
 }
 
 export function formatarCelular(digitos: string): string {

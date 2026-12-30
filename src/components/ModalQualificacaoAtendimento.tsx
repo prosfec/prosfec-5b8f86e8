@@ -1,7 +1,7 @@
 // @ts-nocheck
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X, Zap, User, Phone, Lightbulb, CalendarClock, UploadCloud, FileText, Loader2, ShieldCheck, Trash2 } from "lucide-react";
+import { X, Zap, User, Phone, Mail, Lightbulb, CalendarClock, UploadCloud, FileText, Loader2, ShieldCheck, Trash2 } from "lucide-react";
 import { validarQualificacao, validarFatura, validarEmpresaManual, formatarCelular, type QualificacaoValida, type DadosEmpresaManual } from "../lib/qualificacaoAtendimento";
 
 const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
@@ -34,6 +34,7 @@ export default function ModalQualificacaoAtendimento({ place, salvando, onCancel
   const [uf, setUf] = useState("");
   const [nome, setNome] = useState("");
   const [fone, setFone] = useState("");
+  const [email, setEmail] = useState("");
   const [conta, setConta] = useState("");
   const [data, setData] = useState(agoraLocal);
   const [fatura, setFatura] = useState<File | null>(null);
@@ -56,7 +57,7 @@ export default function ModalQualificacaoAtendimento({ place, salvando, onCancel
 
   const confirmar = () => {
     if (salvando) return;
-    const r = validarQualificacao({ nomeDecisor: nome, whatsapp: fone, mediaConta: conta, dataAtendimento: data });
+    const r = validarQualificacao({ nomeDecisor: nome, whatsapp: fone, email, mediaConta: conta, dataAtendimento: data });
     const em = manual ? validarEmpresaManual({ nomeEmpresa: empresa, cidade, estado: uf }) : null;
     const fv = validarFatura(fatura);
     const novos: Record<string, string> = {};
@@ -134,7 +135,15 @@ export default function ModalQualificacaoAtendimento({ place, salvando, onCancel
           </div>
 
           <div>
-            <label className={rotulo}>3. Média da conta de energia (R$) *</label>
+            <label className={rotulo}>3. E-mail do cliente *</label>
+            <div className="relative"><Mail className="w-4 h-4 absolute left-3 top-3 text-slate-400 dark:text-slate-300" />
+              <input className={campo} type="email" inputMode="email" autoComplete="off" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="cliente@email.com" /></div>
+            <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">Usado para liberar o link do cliente no chat operacional.</p>
+            <Erro k="email" />
+          </div>
+
+          <div>
+            <label className={rotulo}>4. Média da conta de energia (R$) *</label>
             <div className="relative"><Lightbulb className="w-4 h-4 absolute left-3 top-3 text-slate-400 dark:text-slate-300" />
               <span className="absolute left-9 top-2.5 text-sm font-semibold text-slate-500 dark:text-slate-300">R$</span>
               <input className={`${campo} pl-16`} inputMode="numeric" value={conta} onChange={(e) => setConta(mascaraReais(e.target.value))} placeholder="3.850,00" /></div>
@@ -142,7 +151,7 @@ export default function ModalQualificacaoAtendimento({ place, salvando, onCancel
           </div>
 
           <div>
-            <label className={rotulo}>4. Data e horário do atendimento realizado *</label>
+            <label className={rotulo}>5. Data e horário do atendimento realizado *</label>
             <div className="flex gap-2">
               <div className="relative flex-1"><CalendarClock className="w-4 h-4 absolute left-3 top-3 text-slate-400 dark:text-slate-300" />
                 <input type="datetime-local" className={campo} value={data} max={agoraLocal()} onChange={(e) => setData(e.target.value)} /></div>
@@ -152,7 +161,7 @@ export default function ModalQualificacaoAtendimento({ place, salvando, onCancel
           </div>
 
           <div>
-            <label className={rotulo}>5. Fatura de energia recente * (PDF ou foto · até 15 MB)</label>
+            <label className={rotulo}>6. Fatura de energia recente * (PDF ou foto · até 15 MB)</label>
             <input ref={inputArquivo} type="file" accept="application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp" className="hidden" onChange={(e) => { escolherArquivo(e.target.files?.[0]); e.target.value = ""; }} />
             {fatura ? (
               <div className="flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 px-3 py-2.5">

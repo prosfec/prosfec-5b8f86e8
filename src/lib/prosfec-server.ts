@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { resumirHorario } from "./raioXEnergetico";
 import { registrarPortalEnergia } from "./portalEnergia.server";
+import { registrarChatCliente } from "./chatClienteEnergia.server";
 import { criarControleConsultaCnpj } from "./cnpjConsultaLimite";
 import { timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
@@ -2738,6 +2739,41 @@ Retorne OBRIGATORIAMENTE um JSON puro (sem marcação markdown extra) com a segu
   };
 
   registrarPortalEnergia(app, { read: getDocRest, create: createDocAtPathRest, upload: uploadStorageRest, secret: () => optionalEnv("PROSFEC_SERVICE_PASSWORD") || "" });
+
+  // Link do cliente (/chat-cliente): leitura com versão e gravação condicionada a ela,
+  // para nunca sobrescrever uma mensagem da Mesa ou do parceiro gravada no mesmo instante.
+  const lerDocVersaoRest = async (path: string) => {
+    const idToken = await getServiceIdToken();
+    const r = await fetch(firestoreDocUrl(path), { headers: { Authorization: `Bearer ${idToken}` } });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error(`Firestore GET ${r.status}`);
+    const raw: any = await r.json().catch(() => null);
+    if (!raw?.fields || !raw?.updateTime) return null;
+    return { dados: fromFirestoreFields(raw.fields), versao: String(raw.updateTime) };
+  };
+  const atualizarDocVersaoRest = async (path: string, campos: Record<string, unknown>, versao: string) => {
+    const clean = cleanForFirestore(campos);
+    const idToken = await getServiceIdToken();
+    const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/${encodeURIComponent(FIRESTORE_DB_ID)}/documents:commit`;
+    const name = `projects/${FIREBASE_PROJECT_ID}/databases/${FIRESTORE_DB_ID}/documents/${path}`;
+    const r = await fetch(url, {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+      body: JSON.stringify({ writes: [{ update: { name, fields: toFirestoreFields(clean) }, updateMask: { fieldPaths: Object.keys(clean) }, currentDocument: { updateTime: versao } }] }),
+    });
+    if (r.ok) return true;
+    if ([400, 409, 412].includes(r.status)) {
+      const detalhe = await r.text().catch(() => "");
+      if (r.status !== 400 || /FAILED_PRECONDITION|ABORTED/.test(detalhe)) return false;
+    }
+    if (r.status === 403) console.error(`Firestore negou a gravação do link do cliente em "${path}". Publique as regras atualizadas (isServico em leads_energia).`);
+    throw new Error(`Firestore COMMIT ${r.status}`);
+  };
+  const deleteStorageRest = async (path: string) => {
+    const idToken = await getServiceIdToken();
+    const bucket = (firebaseConfig as any).storageBucket;
+    await fetch(`https://firebasestorage.googleapis.com/v0/b/${bucket}/o/${encodeURIComponent(path)}`, { method: "DELETE", headers: { Authorization: `Firebase ${idToken}` } });
+  };
+  registrarChatCliente(app, { ler: lerDocVersaoRest, atualizar: atualizarDocVersaoRest, upload: uploadStorageRest, apagar: deleteStorageRest, secret: () => optionalEnv("PROSFEC_SERVICE_PASSWORD") || "" });
 
   const changePartnerBalanceAtomic = async (partnerId: string, delta: number): Promise<number> => {
     const idToken = await getServiceIdToken();

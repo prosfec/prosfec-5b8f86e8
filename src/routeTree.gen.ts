@@ -19,8 +19,10 @@ import { Route as ParceirosRouteImport } from './routes/parceiros'
 import { Route as RepresentantecomercialRouteImport } from './routes/representantecomercial'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
+import { Route as ChatClienteCodigoRouteImport } from './routes/chat-cliente.$codigo'
 import { Route as ContratoLeadIdRouteImport } from './routes/contrato.$leadId'
 import { Route as PropostaLeadIdRouteImport } from './routes/proposta.$leadId'
+import { Route as ApiPublicChatClienteRouteImport } from './routes/api/public/chat-cliente'
 import { Route as ApiPublicLeadEnergiaRouteImport } from './routes/api/public/lead-energia'
 
 const IndexRoute = IndexRouteImport.update({
@@ -73,6 +75,11 @@ const ApiSplatRoute = ApiSplatRouteImport.update({
   path: '/api/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ChatClienteCodigoRoute = ChatClienteCodigoRouteImport.update({
+  id: '/chat-cliente/$codigo',
+  path: '/chat-cliente/$codigo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ContratoLeadIdRoute = ContratoLeadIdRouteImport.update({
   id: '/contrato/$leadId',
   path: '/contrato/$leadId',
@@ -81,6 +88,11 @@ const ContratoLeadIdRoute = ContratoLeadIdRouteImport.update({
 const PropostaLeadIdRoute = PropostaLeadIdRouteImport.update({
   id: '/proposta/$leadId',
   path: '/proposta/$leadId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicChatClienteRoute = ApiPublicChatClienteRouteImport.update({
+  id: '/api/public/chat-cliente',
+  path: '/api/public/chat-cliente',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicLeadEnergiaRoute = ApiPublicLeadEnergiaRouteImport.update({
@@ -100,8 +112,10 @@ export interface FileRoutesByFullPath {
   '/representantecomercial': typeof RepresentantecomercialRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/$': typeof ApiSplatRoute
+  '/chat-cliente/$codigo': typeof ChatClienteCodigoRoute
   '/contrato/$leadId': typeof ContratoLeadIdRoute
   '/proposta/$leadId': typeof PropostaLeadIdRoute
+  '/api/public/chat-cliente': typeof ApiPublicChatClienteRoute
   '/api/public/lead-energia': typeof ApiPublicLeadEnergiaRoute
 }
 export interface FileRoutesByTo {
@@ -115,8 +129,10 @@ export interface FileRoutesByTo {
   '/representantecomercial': typeof RepresentantecomercialRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/$': typeof ApiSplatRoute
+  '/chat-cliente/$codigo': typeof ChatClienteCodigoRoute
   '/contrato/$leadId': typeof ContratoLeadIdRoute
   '/proposta/$leadId': typeof PropostaLeadIdRoute
+  '/api/public/chat-cliente': typeof ApiPublicChatClienteRoute
   '/api/public/lead-energia': typeof ApiPublicLeadEnergiaRoute
 }
 export interface FileRoutesById {
@@ -131,8 +147,10 @@ export interface FileRoutesById {
   '/representantecomercial': typeof RepresentantecomercialRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/$': typeof ApiSplatRoute
+  '/chat-cliente/$codigo': typeof ChatClienteCodigoRoute
   '/contrato/$leadId': typeof ContratoLeadIdRoute
   '/proposta/$leadId': typeof PropostaLeadIdRoute
+  '/api/public/chat-cliente': typeof ApiPublicChatClienteRoute
   '/api/public/lead-energia': typeof ApiPublicLeadEnergiaRoute
 }
 export interface FileRouteTypes {
@@ -148,8 +166,10 @@ export interface FileRouteTypes {
     | '/representantecomercial'
     | '/sitemap.xml'
     | '/api/$'
+    | '/chat-cliente/$codigo'
     | '/contrato/$leadId'
     | '/proposta/$leadId'
+    | '/api/public/chat-cliente'
     | '/api/public/lead-energia'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -163,8 +183,10 @@ export interface FileRouteTypes {
     | '/representantecomercial'
     | '/sitemap.xml'
     | '/api/$'
+    | '/chat-cliente/$codigo'
     | '/contrato/$leadId'
     | '/proposta/$leadId'
+    | '/api/public/chat-cliente'
     | '/api/public/lead-energia'
   id:
     | '__root__'
@@ -178,8 +200,10 @@ export interface FileRouteTypes {
     | '/representantecomercial'
     | '/sitemap.xml'
     | '/api/$'
+    | '/chat-cliente/$codigo'
     | '/contrato/$leadId'
     | '/proposta/$leadId'
+    | '/api/public/chat-cliente'
     | '/api/public/lead-energia'
   fileRoutesById: FileRoutesById
 }
@@ -194,8 +218,10 @@ export interface RootRouteChildren {
   RepresentantecomercialRoute: typeof RepresentantecomercialRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ApiSplatRoute: typeof ApiSplatRoute
+  ChatClienteCodigoRoute: typeof ChatClienteCodigoRoute
   ContratoLeadIdRoute: typeof ContratoLeadIdRoute
   PropostaLeadIdRoute: typeof PropostaLeadIdRoute
+  ApiPublicChatClienteRoute: typeof ApiPublicChatClienteRoute
   ApiPublicLeadEnergiaRoute: typeof ApiPublicLeadEnergiaRoute
 }
 
@@ -271,6 +297,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/chat-cliente/$codigo': {
+      id: '/chat-cliente/$codigo'
+      path: '/chat-cliente/$codigo'
+      fullPath: '/chat-cliente/$codigo'
+      preLoaderRoute: typeof ChatClienteCodigoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/contrato/$leadId': {
       id: '/contrato/$leadId'
       path: '/contrato/$leadId'
@@ -283,6 +316,13 @@ declare module '@tanstack/react-router' {
       path: '/proposta/$leadId'
       fullPath: '/proposta/$leadId'
       preLoaderRoute: typeof PropostaLeadIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/chat-cliente': {
+      id: '/api/public/chat-cliente'
+      path: '/api/public/chat-cliente'
+      fullPath: '/api/public/chat-cliente'
+      preLoaderRoute: typeof ApiPublicChatClienteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/lead-energia': {
@@ -306,8 +346,10 @@ const rootRouteChildren: RootRouteChildren = {
   RepresentantecomercialRoute: RepresentantecomercialRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   ApiSplatRoute: ApiSplatRoute,
+  ChatClienteCodigoRoute: ChatClienteCodigoRoute,
   ContratoLeadIdRoute: ContratoLeadIdRoute,
   PropostaLeadIdRoute: PropostaLeadIdRoute,
+  ApiPublicChatClienteRoute: ApiPublicChatClienteRoute,
   ApiPublicLeadEnergiaRoute: ApiPublicLeadEnergiaRoute,
 }
 export const routeTree = rootRouteImport

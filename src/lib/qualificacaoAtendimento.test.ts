@@ -2,13 +2,19 @@ import { describe, it, expect } from "vitest";
 import { validarQualificacao, parseReais } from "./qualificacaoAtendimento";
 
 const agora = new Date("2026-11-09T12:00:00Z");
-const base = { nomeDecisor: "Marcos Silva", whatsapp: "(98) 99123-4567", mediaConta: "3.850,00", dataAtendimento: "2026-11-09T08:30" };
+const base = { nomeDecisor: "Marcos Silva", whatsapp: "(98) 99123-4567", email: " Marcos@Empresa.com.br ", mediaConta: "3.850,00", dataAtendimento: "2026-11-09T08:30" };
 
 describe("qualificação do primeiro atendimento", () => {
   it("aceita ficha completa", () => {
     const r = validarQualificacao(base, agora);
     expect(r.ok).toBe(true);
     if (r.ok) { expect(r.dados.whatsapp).toBe("98991234567"); expect(r.dados.mediaContaReais).toBe(3850); }
+  });
+  it("exige e-mail válido do cliente e grava em minúsculas", () => {
+    const r = validarQualificacao(base, agora);
+    if (r.ok) expect(r.dados.email).toBe("marcos@empresa.com.br");
+    expect(validarQualificacao({ ...base, email: "" }, agora).ok).toBe(false);
+    expect(validarQualificacao({ ...base, email: "marcos@empresa" }, agora).ok).toBe(false);
   });
   it("exige nome e sobrenome", () => {
     expect(validarQualificacao({ ...base, nomeDecisor: "Dono" }, agora).ok).toBe(false);

@@ -6,6 +6,8 @@ import ModalCriarSimulacaoEnergia from "./ModalCriarSimulacaoEnergia";
 import { CardPropostasChatEnergia } from "./CardPropostasChatEnergia";
 import { CardSolicitacaoCotacaoEnergia } from "./CardSolicitacaoCotacaoEnergia";
 import { CardFollowupMesaEnergia, CardPendenciaMesaEnergia, CardPropostaSelecionadaEnergia } from "./CardEventosChatEnergia";
+import { LinkClienteChatEnergia } from "./LinkClienteChatEnergia";
+import { documentosDaPendencia } from "../lib/chatClienteEnergia";
 import { MensagensRapidasPendencia } from "./MensagensRapidasPendencia";
 import { ModalConfigReguaFollowup } from "./ModalConfigReguaFollowup";
 import { ModalMigrarLeadEnergia } from "./ModalMigrarLeadEnergia";
@@ -510,6 +512,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
   const [energiaStatusFilter, setEnergiaStatusFilter] = useState<"todos" | "novo" | "atendimento" | "concluido" | "arquivado">("todos");
   const [energiaSubTab, setEnergiaSubTab] = useState<"kanban" | "ciclo" | "ranking">("kanban");
   const [energiaNotaDraft, setEnergiaNotaDraft] = useState<Record<string, string>>({});
+  const [energiaNotaInterna, setEnergiaNotaInterna] = useState<Record<string, boolean>>({});
   const [energiaAnexoDraft, setEnergiaAnexoDraft] = useState<Record<string, File | null>>({});
   const [energiaLinkDraft, setEnergiaLinkDraft] = useState<Record<string, string | undefined>>({});
   const [energiaSavingId, setEnergiaSavingId] = useState<string | null>(null);
@@ -3614,7 +3617,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
     try {
       const agora = new Date().toISOString();
       const alvo = leadsEnergia.find((l: any) => l.id === leadId);
-      const novaNota: any = { texto, autor: "Mesa PROSFEC", papel: "adm", data: agora };
+      const novaNota: any = { texto, autor: "Mesa PROSFEC", papel: "adm", data: agora, ...(energiaNotaInterna[leadId] ? { interna: true } : {}) };
       if (linkAssinatura) novaNota.linkAssinatura = linkAssinatura;
       if (arquivo) {
         const ext = (arquivo.name.split(".").pop() || "").toLowerCase();
@@ -3696,7 +3699,10 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
     setEnergiaSavingId(leadId);
     try {
       const agora = new Date().toISOString();
-      const novaNota = categoria === "followup" ? criarNotaFollowupMesa(item, agora) : criarNotaPendenciaMesa(item, agora);
+      const notaBase = categoria === "followup" ? criarNotaFollowupMesa(item, agora) : criarNotaPendenciaMesa(item, agora);
+      // Pendência que cita documentos libera o reenvio desses itens pelo link do cliente.
+      const docsLiberados = categoria === "pendencia" ? documentosDaPendencia(notaBase.titulo, notaBase.texto) : [];
+      const novaNota = docsLiberados.length ? { ...notaBase, documentos: docsLiberados } : notaBase;
       const leadRef = doc(db, "leads_energia", leadId);
       const novoFollowupEstado = await runTransaction(db, async tx => {
         const snap = await tx.get(leadRef);
@@ -3715,6 +3721,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
           ultimaMovimentacaoMesaTexto: `${nome}: ${novaNota.titulo}`,
           vistoPeloAdmEm: agora,
           ...(proxFollowup ? { followupEstado: proxFollowup } : {}),
+          ...(docsLiberados.length ? { documentosReenvio: { ...(atual?.documentosReenvio || {}), ...Object.fromEntries(docsLiberados.map(c => [c, { notaId: novaNota.id, em: agora }])) } } : {}),
         });
         return proxFollowup;
       });
@@ -5662,6 +5669,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                   </button>
                                 )}
                               </div>
+                              <LinkClienteChatEnergia lead={lead} onUpdated={u => setLeadsEnergia(prev => prev.map((l: any) => l.id === lead.id ? { ...l, ...u } : l))} />
                               {notas.length === 0 ? (
                                 <p className="text-center text-xs text-slate-400 py-6">Sem movimentações registradas.</p>
                               ) : (
@@ -5672,11 +5680,12 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                     if (ehPendenciaMesaSolar(nota)) return <CardPendenciaMesaEnergia key={nota.id || idx} nota={nota} />;
                                     if (ehFollowupMesaSolar(nota)) return <CardFollowupMesaEnergia key={nota.id || idx} nota={nota} />;
                                     if (nota?.tipo === "simulacao") return <CardPropostasChatEnergia key={nota.id || idx} lead={lead} ofertaIds={nota.ofertaIds} mesa pacoteId={typeof nota.id === "string" ? nota.id : undefined} onUpdated={u => setLeadsEnergia(prev => prev.map(l => l.id === lead.id ? { ...l, ...u } : l))} />;
+                                    const doCliente = nota.papel === "cliente";
                                     const doParceiro = nota.papel === "parceiro";
                                     return (
-                                      <div key={idx} className={`flex ${doParceiro ? "justify-start" : "justify-end"}`}>
-                                        <div className={`chat-bolha ${doParceiro ? "chat-bolha-mesa" : "chat-bolha-eu"}`}>
-                                          <p className="chat-bolha-autor">{nota.autor || (doParceiro ? "Assessor" : "Mesa PROSFEC")}</p>
+                                      <div key={idx} className={`flex ${doParceiro || doCliente ? "justify-start" : "justify-end"}`}>
+                                        <div className={`chat-bolha ${doCliente ? "chat-bolha-cliente" : doParceiro ? "chat-bolha-mesa" : "chat-bolha-eu"} ${nota.interna ? "chat-bolha-interna" : ""}`}>
+                                          <p className="chat-bolha-autor">{nota.interna ? "🔒 Nota interna · " : ""}{doCliente ? `Cliente · ${nota.autor || "Cliente"}` : nota.autor || (doParceiro ? "Assessor" : "Mesa PROSFEC")}</p>
                                           <p className="whitespace-pre-wrap break-words">{nota.texto}</p>
                                           {nota.anexoUrl && <AnexoChamadoBotao url={nota.anexoUrl} nome={nota.anexoNome} tipo={nota.anexoTipo} />}
                                           {nota.linkAssinatura && <LinkAssinaturaChat link={nota.linkAssinatura} />}
@@ -5693,7 +5702,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                   value={energiaNotaDraft[lead.id] || ""}
                                   onChange={(e) => setEnergiaNotaDraft(prev => ({ ...prev, [lead.id]: e.target.value }))}
                                   onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleAddEnergiaNota(lead.id); } }}
-                                  placeholder="Mensagem visível ao assessor... (Shift+Enter pula linha)"
+                                  placeholder={energiaNotaInterna[lead.id] ? "Nota interna: só a Mesa e o parceiro veem..." : "Mensagem visível ao assessor e ao cliente... (Shift+Enter pula linha)"}
                                 />
                                 <label title="Anexar PDF ou imagem" className="px-2 py-1.5 border border-slate-200 bg-white hover:bg-slate-50 rounded-lg text-[12px] cursor-pointer shrink-0">
                                   📎
@@ -5710,6 +5719,10 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                   />
                                 </label>
                                 <button type="button" title="Enviar link de assinatura de contrato" onClick={() => setEnergiaLinkDraft(prev => ({ ...prev, [lead.id]: prev[lead.id] === undefined ? "" : undefined }))} className="px-2 py-1.5 border border-slate-200 bg-white hover:bg-slate-50 rounded-lg text-[12px] cursor-pointer shrink-0">🔗</button>
+                                <label className="chat-nota-interna chat-nota-interna-mesa">
+                                  <input type="checkbox" checked={!!energiaNotaInterna[lead.id]} onChange={(e) => setEnergiaNotaInterna(prev => ({ ...prev, [lead.id]: e.target.checked }))} />
+                                  <span>Nota interna <small>(o cliente não vê)</small></span>
+                                </label>
                                 <div className="chat-mensagens-rapidas" role="group" aria-label="Mensagens rápidas da Mesa">
                                   <MensagensRapidasPendencia disabled={energiaSavingId === lead.id} onEnviar={(item) => handleEnviarPendenciaRapida(lead.id, item)} />
                                   <MensagensRapidasPendencia categoria="followup" motivoRecomendado={followupLead.motivo} disabled={energiaSavingId === lead.id} onEnviar={(item) => handleEnviarPendenciaRapida(lead.id, item, "followup")} />

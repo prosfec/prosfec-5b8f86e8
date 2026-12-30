@@ -9,6 +9,7 @@ import { LinkAssinaturaChat } from "./LinkAssinaturaChat";
 import { CardPropostasChatEnergia, SolicitarCotacaoEnergia } from "./CardPropostasChatEnergia";
 import { CardSolicitacaoCotacaoEnergia } from "./CardSolicitacaoCotacaoEnergia";
 import { CardFollowupMesaEnergia, CardPendenciaMesaEnergia, CardPropostaSelecionadaEnergia } from "./CardEventosChatEnergia";
+import { LinkClienteChatEnergia } from "./LinkClienteChatEnergia";
 import { ehSolicitacaoCotacaoSolar } from "../lib/solicitacaoCotacaoSolar";
 import { ehFollowupMesaSolar, ehPendenciaMesaSolar, ehPropostaSelecionadaSolar } from "../lib/chatEventosEnergia";
 import { pendenciasSolicitacaoSolar } from "../lib/validacaoFichaSolar";
@@ -1217,6 +1218,7 @@ export default function PartnerPortal({
   const [energiaStatusFilter, setEnergiaStatusFilter] = useState<string>("todos");
   const [energiaNotaDraft, setEnergiaNotaDraft] = useState<{ [leadId: string]: string }>({});
   const [energiaNotaSavingId, setEnergiaNotaSavingId] = useState<string | null>(null);
+  const [energiaNotaInterna, setEnergiaNotaInterna] = useState<{ [leadId: string]: boolean }>({});
   const [energiaFinanceiroOpen, setEnergiaFinanceiroOpen] = useState(false);
   const [energiaSaqueSubmitting, setEnergiaSaqueSubmitting] = useState(false);
   // ⚡ Cadastro manual de lead de energia solar (controle de referência do parceiro)
@@ -1888,6 +1890,7 @@ export default function PartnerPortal({
         razaoSocial: cachedCnpj?.razaoSocial || place.nome || "",
         ramo: place.categoria || huntKeyword || "",
         telefone: qual.whatsapp,
+        email: qual.email,
         telefoneEmpresa: place.telefone || "",
         contatoNome: qual.nomeDecisor,
         mediaContaReais: qual.mediaContaReais,
@@ -1895,6 +1898,7 @@ export default function PartnerPortal({
         ficha: {
           tipo: (cachedCnpj?.cnpj || place.cnpj) ? "PJ" : "PF",
           nomeCompleto: qual.nomeDecisor,
+          email: qual.email,
           telefone: formatarCelular(qual.whatsapp),
           razaoSocial: cachedCnpj?.razaoSocial || place.nome || "",
           cnpj: cachedCnpj?.cnpj || place.cnpj || "",
@@ -1974,7 +1978,7 @@ export default function PartnerPortal({
         contatoNome: qual.nomeDecisor,
         ramo: "",
         telefone: qual.whatsapp,
-        email: "",
+        email: qual.email,
         endereco: "",
         website: "",
         cidade: empresa.cidade,
@@ -1983,7 +1987,7 @@ export default function PartnerPortal({
         cnpjDetails: null,
         mediaContaReais: qual.mediaContaReais,
         primeiroAtendimentoEm: qual.atendimentoEm,
-        ficha: { tipo: "PF", nomeCompleto: qual.nomeDecisor, telefone: formatarCelular(qual.whatsapp) },
+        ficha: { tipo: "PF", nomeCompleto: qual.nomeDecisor, email: qual.email, telefone: formatarCelular(qual.whatsapp) },
         ...(conc ? { concessionaria: conc.unica ? conc.nome : "", descontoConcessionaria: conc.desconto } : {}),
         parceiroId: currentPartner.id,
         parceiroNome: currentPartner.nome || "",
@@ -2023,7 +2027,8 @@ export default function PartnerPortal({
         texto,
         autor: currentPartner.nome || "Parceiro",
         papel: "parceiro",
-        data: new Date().toISOString()
+        data: new Date().toISOString(),
+        ...(energiaNotaInterna[leadId] ? { interna: true } : {})
       };
       await updateDoc(doc(db, "leads_energia", leadId), {
         anotacoes: arrayUnion(nota),
@@ -2051,9 +2056,7 @@ export default function PartnerPortal({
 
   // Marca como lida a última movimentação registrada pela Mesa nesse lead
   const marcarEnergiaLeadVisto = async (lead: any) => {
-    if (!lead?.id || !lead.ultimaMovimentacaoMesaEm) return;
-    const visto = lead.vistoPeloParceiroEm ? new Date(lead.vistoPeloParceiroEm).getTime() : 0;
-    if (new Date(lead.ultimaMovimentacaoMesaEm).getTime() <= visto) return;
+    if (!lead?.id || !energiaTemNovidade(lead)) return;
     const agora = new Date().toISOString();
     setEnergiaLeads(prev => prev.map(l => l.id === lead.id ? { ...l, vistoPeloParceiroEm: agora } : l));
     try {
@@ -2064,9 +2067,11 @@ export default function PartnerPortal({
   };
 
   const energiaTemNovidade = (lead: any) => {
-    if (!lead?.ultimaMovimentacaoMesaEm) return false;
+    // Novidade para o parceiro: movimentação da Mesa ou do cliente (link do cliente) ainda não vista.
+    const ultima = Math.max(Date.parse(lead?.ultimaMovimentacaoMesaEm || "") || 0, Date.parse(lead?.ultimaMovimentacaoClienteEm || "") || 0);
+    if (!ultima) return false;
     const visto = lead.vistoPeloParceiroEm ? new Date(lead.vistoPeloParceiroEm).getTime() : 0;
-    return new Date(lead.ultimaMovimentacaoMesaEm).getTime() > visto;
+    return ultima > visto;
   };
 
   const energiaResumoFinanceiro = resumoComissoes(energiaLeads);
@@ -2527,6 +2532,7 @@ export default function PartnerPortal({
                                       </span>
                                       <span className="chat-op-count">{notas.length}</span>
                                     </div>
+                                    <LinkClienteChatEnergia lead={lead} onUpdated={u => setEnergiaLeads(prev => prev.map(l => l.id === lead.id ? { ...l, ...u } : l))} />
                                     <div className="chat-op-body">
                                       {notas.length > 0 ? notas.map((nota: any, idx: number) => {
                                         if (ehSolicitacaoCotacaoSolar(nota)) return <CardSolicitacaoCotacaoEnergia key={nota.id || idx} lead={lead} nota={nota} />;
@@ -2534,11 +2540,12 @@ export default function PartnerPortal({
                                         if (ehPendenciaMesaSolar(nota)) return <CardPendenciaMesaEnergia key={nota.id || idx} nota={nota} />;
                                         if (ehFollowupMesaSolar(nota)) return <CardFollowupMesaEnergia key={nota.id || idx} nota={nota} />;
                                         if (nota?.tipo === "simulacao") return <CardPropostasChatEnergia key={nota.id || idx} lead={lead} ofertaIds={nota.ofertaIds} assessor autor={currentPartner?.nome || "Assessor"} onUpdated={u => setEnergiaLeads(prev => prev.map(l => l.id === lead.id ? { ...l, ...u } : l))} />;
-                                        const daMesa = (nota.papel || "adm") !== "parceiro";
+                                        const doCliente = nota.papel === "cliente";
+                                        const daMesa = !doCliente && (nota.papel || "adm") !== "parceiro";
                                         return (
-                                          <div key={idx} className={`flex ${daMesa ? "justify-start" : "justify-end"}`}>
-                                            <div className={`chat-bolha ${daMesa ? "chat-bolha-mesa" : "chat-bolha-eu"}`}>
-                                              <p className="chat-bolha-autor">{daMesa ? "Mesa PROSFEC" : (nota.autor || "Você")}</p>
+                                          <div key={idx} className={`flex ${daMesa || doCliente ? "justify-start" : "justify-end"}`}>
+                                            <div className={`chat-bolha ${doCliente ? "chat-bolha-cliente" : daMesa ? "chat-bolha-mesa" : "chat-bolha-eu"} ${nota.interna ? "chat-bolha-interna" : ""}`}>
+                                              <p className="chat-bolha-autor">{nota.interna ? "🔒 Nota interna · " : ""}{doCliente ? `Cliente · ${nota.autor || "Cliente"}` : daMesa ? "Mesa PROSFEC" : (nota.autor || "Você")}</p>
                                               <p className="whitespace-pre-wrap break-words">{nota.texto}</p>
                                               {nota.anexoUrl && <AnexoChamadoBotao url={nota.anexoUrl} nome={nota.anexoNome} tipo={nota.anexoTipo} />}
                                               {nota.linkAssinatura && <LinkAssinaturaChat link={nota.linkAssinatura} assessor clienteNome={lead.responsavel || lead.nome || lead.nomeEmpresa || ""} clienteTelefone={lead.telefone || ""} assessorNome={currentPartner?.nome || ""} />}
@@ -2553,7 +2560,7 @@ export default function PartnerPortal({
                                     <div className="chat-op-input">
                                       <textarea
                                         rows={2}
-                                        placeholder="Escreva uma mensagem... (Shift+Enter pula linha)"
+                                        placeholder={energiaNotaInterna[lead.id] ? "Nota interna: só você e a Mesa veem..." : "Escreva uma mensagem... (Shift+Enter pula linha)"}
                                         value={energiaNotaDraft[lead.id] || ""}
                                         onChange={(e) => setEnergiaNotaDraft(prev => ({ ...prev, [lead.id]: e.target.value }))}
                                         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleAddEnergiaNotaParceiro(lead.id); } }}
@@ -2568,6 +2575,10 @@ export default function PartnerPortal({
                                         {energiaNotaSavingId === lead.id ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                                       </button>
                                     </div>
+                                    <label className="chat-nota-interna">
+                                      <input type="checkbox" checked={!!energiaNotaInterna[lead.id]} onChange={(e) => setEnergiaNotaInterna(prev => ({ ...prev, [lead.id]: e.target.checked }))} />
+                                      <span>Nota interna <small>(só Mesa e parceiro; o cliente não vê)</small></span>
+                                    </label>
                                   </div>
                                   </div>
                                 </div>
