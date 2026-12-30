@@ -1,10 +1,12 @@
 import { createFileRoute, ClientOnly } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
+import energyOg from "@/assets/og-prosfec-energy.jpg.asset.json";
 
 const ChatClienteEnergia = lazy(() => import("@/components/ChatClienteEnergia"));
 
 const TITLE = "Acompanhe seu atendimento | PROSFEC Energy";
 const DESCRIPTION = "Acompanhamento do atendimento PROSFEC Energy: conversa com a equipe, pendências, documentos e propostas em um só lugar.";
+const IMG = `https://prosfec.com.br${energyOg.url}`;
 
 export const Route = createFileRoute("/chat-cliente/$codigo")({
   component: ChatClientePage,
@@ -17,7 +19,9 @@ export const Route = createFileRoute("/chat-cliente/$codigo")({
       { property: "og:title", content: TITLE },
       { property: "og:description", content: DESCRIPTION },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      { property: "og:image", content: IMG },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:image", content: IMG },
     ],
   }),
 });
