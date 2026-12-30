@@ -139,9 +139,9 @@ export default function ChatClienteEnergia({ token }: { token: string }) {
     {visao && <span className="chat-cliente-etapa">{visao.etapa}</span>}
   </header>;
 
-  if (fase === "carregando") return <div className="dark chat-cliente">{cabecalho}<main className="chat-cliente-centro"><Loader2 className="animate-spin" aria-label="Carregando" /></main></div>;
+  if (fase === "carregando") return <div className="chat-cliente">{cabecalho}<main className="chat-cliente-centro"><Loader2 className="animate-spin" aria-label="Carregando" /></main></div>;
 
-  if (fase === "acesso" || !visao) return <div className="dark chat-cliente">
+  if (fase === "acesso" || !visao) return <div className="chat-cliente">
     {cabecalho}
     <main className="chat-cliente-centro">
       <form className="chat-cliente-acesso" onSubmit={entrar}>
@@ -238,7 +238,7 @@ export default function ChatClienteEnergia({ token }: { token: string }) {
     </div>;
   }
 
-  return <div className="dark chat-cliente">
+  return <div className="chat-cliente">
     {cabecalho}
     <input ref={arquivoRef} type="file" hidden accept="application/pdf,image/jpeg,image/png,image/webp" onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; void enviarArquivo(f); }} />
     <main className="chat-cliente-corpo">

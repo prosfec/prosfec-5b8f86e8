@@ -24,7 +24,7 @@ export const Route = createFileRoute("/chat-cliente/$codigo")({
 
 function ChatClientePage() {
   const { codigo } = Route.useParams();
-  const fallback = <div className="dark chat-cliente" />;
+  const fallback = <div className="chat-cliente" />;
   return (
     <ClientOnly fallback={fallback}>
       <Suspense fallback={fallback}>
