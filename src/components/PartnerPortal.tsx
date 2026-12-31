@@ -59,6 +59,7 @@ import { formatarCelular, notaPrimeiroAtendimento, validarFatura, type Qualifica
 import { ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
 import { AnexoChamadoBotao } from "./AnexoChamadoBotao";
 import { LeadEnergiaCardCompacto, LeadEnergiaDetalheModal } from "./LeadEnergiaKanban";
+import { ChatOperacionalCorpo } from "./ChatOperacionalCorpo";
 import DossieOportunidadeEnergia, { montarIntelOportunidade } from "./DossieOportunidadeEnergia";
 import { contaInativa } from "../lib/inatividade";
 import { ContratoParceriaComercialEnergia } from "./ContratoParceriaComercialEnergia";
@@ -2533,7 +2534,7 @@ export default function PartnerPortal({
                                       <span className="chat-op-count">{notas.length}</span>
                                     </div>
                                     <LinkClienteChatEnergia lead={lead} onUpdated={u => setEnergiaLeads(prev => prev.map(l => l.id === lead.id ? { ...l, ...u } : l))} />
-                                    <div className="chat-op-body">
+                                    <ChatOperacionalCorpo total={notas.length}>
                                       {notas.length > 0 ? notas.map((nota: any, idx: number) => {
                                         if (ehSolicitacaoCotacaoSolar(nota)) return <CardSolicitacaoCotacaoEnergia key={nota.id || idx} lead={lead} nota={nota} />;
                                         if (ehPropostaSelecionadaSolar(nota, lead)) return <CardPropostaSelecionadaEnergia key={nota.id || idx} lead={lead} nota={nota} />;
@@ -2556,7 +2557,7 @@ export default function PartnerPortal({
                                       }) : (
                                         <p className="text-center text-xs text-slate-400 py-6">Nenhuma mensagem ainda. Inicie a conversa com a Mesa.</p>
                                       )}
-                                    </div>
+                                    </ChatOperacionalCorpo>
                                     <div className="chat-op-input">
                                       <textarea
                                         rows={2}

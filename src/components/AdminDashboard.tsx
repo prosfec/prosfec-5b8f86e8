@@ -135,6 +135,7 @@ import LeadWorkspaceModal, { ETAPAS_LABELS } from "./LeadWorkspaceModal";
 import { STEPS_CONFIG } from "./LeadStepTimeline";
 import AdminServicosContabilidadeTab from "./AdminServicosContabilidadeTab";
 import { LeadEnergiaCardCompacto, LeadEnergiaDetalheModal } from "./LeadEnergiaKanban";
+import { ChatOperacionalCorpo } from "./ChatOperacionalCorpo";
 import DossieOportunidadeEnergia from "./DossieOportunidadeEnergia";
 import { FichaLeadErrorBoundary } from "./FichaLeadErrorBoundary";
 import FichaLeadEnergiaModal, { fichaDocumentosEnviados, fichaDocumentosTotal } from "./FichaLeadEnergiaModal";
@@ -5678,7 +5679,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                               {notas.length === 0 ? (
                                 <p className="text-center text-xs text-slate-400 py-6">Sem movimentações registradas.</p>
                               ) : (
-                                <div className="chat-op-body" ref={(el) => { if (el) el.scrollTop = el.scrollHeight; }}>
+                                <ChatOperacionalCorpo total={notas.length}>
                                   {notas.map((nota: any, idx: number) => {
                                     if (ehSolicitacaoCotacaoSolar(nota)) return <CardSolicitacaoCotacaoEnergia key={nota.id || idx} lead={lead} nota={nota} mesa onMontar={() => setSimulacaoEnergiaLeadId(lead.id)} />;
                                     if (ehPropostaSelecionadaSolar(nota, lead)) return <CardPropostaSelecionadaEnergia key={nota.id || idx} lead={lead} nota={nota} />;
@@ -5699,7 +5700,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                                       </div>
                                     );
                                   })}
-                                </div>
+                                </ChatOperacionalCorpo>
                               )}
                               <div className="chat-op-input chat-op-input-mesa">
                                 <textarea

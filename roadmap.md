@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Chat Operacional do dossiê abre já nas últimas mensagens (ADM e parceiro) e acompanha mensagens novas, sem puxar de volta quem subiu para reler
+- [ ] Conferir a abertura do chat com contas reais ADM/parceiro — sem sessão Firebase disponível
+
 - [x] Aplicar vidro discreto no CRM Energy ADM/parceiro: quadro, cards, dossiê, chat interno e janelas secundárias
 - [x] Conferir componentes reais com dados fictícios no computador/celular, temas claro/escuro, sobreposição e isolamento do chat do cliente; 245 testes passaram
 - [ ] Conferir o acabamento dentro de sessões reais ADM/parceiro — sem sessão Firebase disponível
