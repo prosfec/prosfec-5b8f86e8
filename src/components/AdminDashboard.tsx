@@ -5192,7 +5192,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
 
               {/* ⚡ LEADS ENERGIA SOLAR */}
               {activeTab === "leads_energia" && (
-                <div className="p-4 md:p-6 space-y-4">
+                <div className="energy-crm-workspace p-4 md:p-6 space-y-4">
                   <div className="flex justify-end">
                     {userRole === "admin" && (
                       <button
@@ -5224,7 +5224,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                       { label: "Cancelados", valor: String(leadsEnergia.filter((l: any) => ["arquivado", "cancelado"].includes(l.status)).length), cor: "text-slate-500" },
                       { label: "Consumo Negociado", valor: `${energiaTotais.volumeKwh.toLocaleString("pt-BR")} kWh/mês`, cor: "text-slate-800" }
                     ].map(card => (
-                      <div key={card.label} className="bg-white/80 backdrop-blur-xl border border-slate-200 rounded-2xl p-3">
+                      <div key={card.label} className="energy-crm-surface border rounded-2xl p-3">
                         <p className="text-[9px] font-black text-slate-400 uppercase tracking-wide">{card.label}</p>
                         <p className={`font-black text-base mt-0.5 tabular-nums ${card.cor}`}>{card.valor}</p>
                       </div>
@@ -5333,7 +5333,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                       <p className="text-xs mt-1">Os parceiros enviam leads pelo botão ⚡ Energia Solar no Painel de Oportunidades.</p>
                     </div>
                   ) : (
-                    <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-1 px-1 xl:grid xl:grid-cols-6 xl:gap-2 xl:overflow-visible xl:mx-0 xl:px-0">
+                    <div className="energy-crm-board flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-1 px-1 xl:grid xl:grid-cols-6 xl:gap-2 xl:overflow-visible xl:mx-0 xl:px-0">
                       {[
                         { key: "novo", label: "Novos", dot: "bg-amber-500" },
                         { key: "atendimento", label: "Em Atendimento", dot: "bg-blue-500" },
@@ -5361,7 +5361,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                           return 0;
                         });
                         return (
-                    <div key={col.key} className="snap-start shrink-0 w-[85vw] max-w-[340px] xl:w-auto xl:min-w-0 xl:max-w-none bg-slate-50/80 border border-slate-200 rounded-2xl flex flex-col min-h-[200px]">
+                    <div key={col.key} className="energy-crm-column snap-start shrink-0 w-[85vw] max-w-[340px] xl:w-auto xl:min-w-0 xl:max-w-none border rounded-2xl flex flex-col min-h-[200px]">
                       <div className="flex items-center justify-between px-3 py-2.5 border-b border-slate-200">
                         <div className="flex items-center gap-2">
                           <span className={`w-2 h-2 rounded-full ${col.dot}`} />
@@ -5774,7 +5774,7 @@ export default function AdminDashboard({ onExit }: { onExit: () => void }) {
                               whatsappUrl={null}
                             />
                             {detalheEnergiaLeadId === lead.id && !fichaEnergiaLeadId && (
-                              <LeadEnergiaDetalheModal titulo={lead.nomeEmpresa || "Lead"} onClose={() => setDetalheEnergiaLeadId(null)}>
+                              <LeadEnergiaDetalheModal visualCrm titulo={lead.nomeEmpresa || "Lead"} onClose={() => setDetalheEnergiaLeadId(null)}>
                                 {cardCompleto}
                               </LeadEnergiaDetalheModal>
                             )}

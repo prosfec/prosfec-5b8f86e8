@@ -2569,3 +2569,113 @@ select option {
 .chat-cliente-compor button svg { width: 18px; height: 18px; }
 .chat-documento-pendencia { flex: 1 1 100%; display: grid; gap: 5px; font-size: 11px; font-weight: 700; color: var(--color-simulation-ink); }
 .chat-documento-pendencia select { width: 100%; min-width: 0; min-height: 40px; padding: 8px 12px; border: 1px solid var(--color-simulation-border); border-radius: 10px; background: var(--color-simulation-surface); color: var(--color-simulation-ink); }
+
+/* CRM Energy — vidro fosco em camadas. Escopo exclusivo ADM/parceiro. */
+:root {
+  --energy-crm-ground: oklch(0.965 0.009 158);
+  --energy-crm-glow: oklch(0.78 0.09 160 / 0.13);
+  --energy-crm-tray: oklch(0.99 0.005 158 / 0.58);
+  --energy-crm-surface: oklch(1 0 0 / 0.88);
+  --energy-crm-window: oklch(0.98 0.006 158 / 0.94);
+  --energy-crm-field: oklch(0.995 0.002 158);
+  --energy-crm-border: oklch(0.76 0.025 158 / 0.35);
+  --energy-crm-highlight: oklch(1 0 0 / 0.95);
+  --energy-crm-ink: oklch(0.27 0.027 160);
+  --energy-crm-muted: oklch(0.48 0.025 160);
+  --energy-crm-action: oklch(0.48 0.10 161);
+  --energy-crm-header: oklch(0.30 0.055 162 / 0.96);
+  --energy-crm-inverse: oklch(0.99 0.005 158);
+  --energy-crm-scrim: oklch(0.19 0.025 160 / 0.46);
+  --energy-crm-shade: oklch(0.23 0.035 160 / 0.13);
+  --energy-crm-shadow: 0 2px 4px -2px var(--energy-crm-shade), 0 14px 28px -18px var(--energy-crm-shade), inset 0 1px 0 var(--energy-crm-highlight);
+  --energy-crm-float: 0 4px 8px -4px var(--energy-crm-shade), 0 24px 48px -22px var(--energy-crm-shade), inset 0 1px 0 var(--energy-crm-highlight);
+  --energy-crm-modal-shadow: 0 16px 36px -18px var(--energy-crm-shade), 0 40px 100px -30px var(--energy-crm-shade), inset 0 1px 0 var(--energy-crm-highlight);
+}
+.dark {
+  --energy-crm-ground: oklch(0.19 0.014 160);
+  --energy-crm-glow: oklch(0.59 0.08 160 / 0.09);
+  --energy-crm-tray: oklch(0.26 0.014 160 / 0.64);
+  --energy-crm-surface: oklch(0.29 0.014 160 / 0.92);
+  --energy-crm-window: oklch(0.235 0.014 160 / 0.97);
+  --energy-crm-field: oklch(0.22 0.014 160);
+  --energy-crm-border: oklch(0.65 0.03 160 / 0.24);
+  --energy-crm-highlight: oklch(0.85 0.025 160 / 0.10);
+  --energy-crm-ink: oklch(0.94 0.01 160);
+  --energy-crm-muted: oklch(0.73 0.02 160);
+  --energy-crm-action: oklch(0.77 0.12 161);
+  --energy-crm-header: oklch(0.28 0.045 162 / 0.97);
+  --energy-crm-scrim: oklch(0.12 0.01 160 / 0.64);
+  --energy-crm-shade: oklch(0.08 0.01 160 / 0.55);
+}
+.energy-crm-workspace {
+  background: radial-gradient(ellipse at 10% 0%, var(--energy-crm-glow), transparent 55%), var(--energy-crm-ground);
+  border-radius: 22px;
+  color: var(--energy-crm-ink);
+}
+.energy-crm-board { padding-top: 6px; padding-bottom: 16px; }
+.energy-crm-column {
+  background: var(--energy-crm-tray);
+  border-color: var(--energy-crm-border);
+  box-shadow: var(--energy-crm-shadow);
+  backdrop-filter: blur(8px) saturate(110%);
+}
+.energy-crm-column > div:first-child { border-color: var(--energy-crm-border); }
+.energy-crm-lead, .energy-crm-surface {
+  background: var(--energy-crm-surface);
+  border-color: var(--energy-crm-border);
+  box-shadow: var(--energy-crm-shadow);
+}
+.energy-crm-lead { transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }
+.energy-crm-overlay { background: var(--energy-crm-scrim); backdrop-filter: blur(6px); }
+.energy-crm-modal {
+  background: var(--energy-crm-window);
+  border: 1px solid var(--energy-crm-border);
+  box-shadow: var(--energy-crm-modal-shadow);
+  color: var(--energy-crm-ink);
+  backdrop-filter: blur(16px) saturate(110%);
+}
+.energy-crm-modal-head { background: var(--energy-crm-header); border-bottom: 1px solid var(--energy-crm-highlight); }
+.energy-crm-modal .lead-dossie { color: var(--energy-crm-ink); }
+.energy-crm-modal .lead-dossie :is(.dossie-card, .chat-op) {
+  background: var(--energy-crm-surface);
+  border-color: var(--energy-crm-border);
+  box-shadow: var(--energy-crm-shadow);
+}
+.energy-crm-modal .lead-dossie .dossie-titulo { color: var(--energy-crm-action); }
+.energy-crm-modal .lead-dossie .chat-op-head { background: var(--energy-crm-header); color: var(--energy-crm-inverse); border-bottom: 1px solid var(--energy-crm-highlight); }
+.energy-crm-modal .lead-dossie .chat-op-body { background: var(--energy-crm-tray); }
+.energy-crm-modal .lead-dossie .chat-op-input { background: var(--energy-crm-surface); border-color: var(--energy-crm-border); }
+.energy-crm-modal .lead-dossie .chat-bolha { box-shadow: var(--energy-crm-shadow); }
+.energy-crm-modal .lead-dossie .chat-bolha-mesa { background: var(--energy-crm-surface); color: var(--energy-crm-ink); border-color: var(--energy-crm-border); }
+.energy-crm-modal .lead-dossie .chat-bolha-mesa .chat-bolha-autor { color: var(--energy-crm-action); }
+.energy-crm-modal .lead-dossie :is(.simulacao-card, .cotacao-evento) { box-shadow: var(--energy-crm-shadow); border-radius: 14px; }
+.energy-crm-modal .lead-dossie .simulacao-solicitar { background: var(--energy-crm-surface); }
+.energy-crm-form-modal > div:first-child { border-bottom: 1px solid var(--energy-crm-border); }
+.energy-crm-simulation { border-radius: 22px; }
+.energy-crm-simulation :is(.simulacao-editor, .usinas-painel) { background: var(--energy-crm-tray); border-color: var(--energy-crm-border); border-radius: 16px; box-shadow: var(--energy-crm-shadow); }
+:is(.energy-crm-workspace, .energy-crm-form-modal, .energy-crm-modal .lead-dossie) :is(input:not([type="checkbox"]):not([type="file"]), select, textarea) {
+  background: var(--energy-crm-field);
+  color: var(--energy-crm-ink);
+  border-color: var(--energy-crm-border);
+}
+:is(.energy-crm-workspace, .energy-crm-modal) :is(input, select, textarea):focus-visible { outline: 2px solid var(--energy-crm-action); outline-offset: 2px; }
+/* Reforços locais para as cores neutras legadas, sem recolorir os status. */
+.dark :is(.energy-crm-workspace, .energy-crm-form-modal, .energy-crm-modal .lead-dossie) :is(.text-slate-900, .text-slate-800, .text-slate-700) { color: var(--energy-crm-ink) !important; }
+.dark :is(.energy-crm-workspace, .energy-crm-form-modal, .energy-crm-modal .lead-dossie) :is(.text-slate-600, .text-slate-500, .text-slate-400) { color: var(--energy-crm-muted) !important; }
+.dark .energy-crm-modal .lead-dossie .dossie-card > div > p:first-child { color: var(--energy-crm-ink); }
+.dark .energy-crm-workspace :is(.energy-crm-lead, .energy-crm-surface, .energy-crm-column) { background: var(--energy-crm-surface); box-shadow: var(--energy-crm-shadow); border-color: var(--energy-crm-border); }
+.dark .energy-crm-workspace .energy-crm-column { background: var(--energy-crm-tray); }
+.dark .energy-crm-form-modal :is(.bg-white, .bg-slate-50, .bg-slate-100) { background-color: var(--energy-crm-field); border-color: var(--energy-crm-border); }
+.dark :is(.energy-crm-workspace, .energy-crm-form-modal, .energy-crm-modal .lead-dossie) :is(input:not([type="checkbox"]):not([type="file"]), select, textarea) { background: var(--energy-crm-field) !important; color: var(--energy-crm-ink) !important; color-scheme: dark; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .energy-crm-lead:hover { transform: translateY(-2px); border-color: var(--energy-crm-action); box-shadow: var(--energy-crm-float); }
+}
+@media (max-width: 640px) {
+  .energy-crm-column { backdrop-filter: none; }
+  .energy-crm-modal { backdrop-filter: blur(8px); }
+  .energy-crm-overlay { backdrop-filter: blur(3px); }
+}
+@media (prefers-reduced-motion: reduce) { .energy-crm-lead { transition: none; } }
+@supports not (backdrop-filter: blur(1px)) {
+  .energy-crm-column, .energy-crm-lead, .energy-crm-surface, .energy-crm-modal { background: var(--energy-crm-field); }
+}

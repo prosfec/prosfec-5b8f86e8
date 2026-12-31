@@ -50,8 +50,8 @@ export default function ModalCriarSimulacaoEnergia({ lead, onClose, onUpdated }:
   }
   return <DialogPrimitive.Root open onOpenChange={open => { if (!open && !enviando) onClose(); }}>
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="simulacao-overlay" />
-      <DialogPrimitive.Content aria-describedby={undefined} className="simulacao-modal" translate="no" onPointerDownOutside={e => e.preventDefault()} onEscapeKeyDown={e => { if (enviando) e.preventDefault(); }}>
+      <DialogPrimitive.Overlay className="energy-crm-overlay simulacao-overlay" />
+      <DialogPrimitive.Content aria-describedby={undefined} className="energy-crm-modal energy-crm-simulation simulacao-modal" translate="no" onPointerDownOutside={e => e.preventDefault()} onEscapeKeyDown={e => { if (enviando) e.preventDefault(); }}>
         <header className="simulacao-modal-head">
           <div><p className="simulacao-eyebrow">MESA DE OPERAÇÕES</p><DialogPrimitive.Title asChild><h2><Zap size={20} /> Montar simulações</h2></DialogPrimitive.Title><p className="simulacao-muted break-words">{String(lead['nomeEmpresa'] || lead['ficha']?.nomeCompleto || "Lead")}</p></div>
           <Button type="button" variant="ghost" size="icon" title="Fechar" aria-label="Fechar simulações" disabled={enviando} onClick={onClose}><X /></Button>

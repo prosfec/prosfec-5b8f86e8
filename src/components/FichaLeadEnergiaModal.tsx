@@ -269,16 +269,15 @@ export default function FichaLeadEnergiaModal({ lead, podeEditar, onClose, onUpd
   const conteudo = (
     <div
       translate="no"
-      className="notranslate fixed inset-0 z-[130] flex items-end md:items-center justify-center p-0 md:p-6 backdrop-blur-md"
-      style={{ backgroundColor: "rgba(2,6,23,0.7)" }}
+      className="energy-crm-overlay notranslate fixed inset-0 z-[130] flex items-end md:items-center justify-center p-0 md:p-6 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-label="Ficha e documentos do lead"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
-        className="w-full max-w-5xl max-h-[94vh] flex flex-col rounded-t-3xl md:rounded-[28px] overflow-hidden border text-left"
-        style={{ backgroundColor: p.bg, borderColor: p.border, color: p.text, boxShadow: p.shadow }}
+        className="energy-crm-modal w-full max-w-5xl max-h-[94vh] flex flex-col rounded-t-3xl md:rounded-[28px] overflow-hidden border text-left"
+        style={{ color: p.text }}
       >
         {/* Cabeçalho dossiê */}
         <div className="relative px-6 pt-5 pb-5 overflow-hidden" style={{ background: "linear-gradient(135deg,#042217 0%,#0A3D2E 60%,#0E4D3A 100%)" }}>
@@ -337,7 +336,7 @@ export default function FichaLeadEnergiaModal({ lead, podeEditar, onClose, onUpd
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {/* Dados cadastrais */}
-            <section className="rounded-2xl border p-5 space-y-4" style={{ backgroundColor: p.surface, borderColor: p.border }}>
+            <section className="energy-crm-surface rounded-2xl border p-5 space-y-4">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: p.okBg, color: p.ok }}><ShieldCheck className="w-4 h-4" /></div>
                 <div>
@@ -400,7 +399,7 @@ export default function FichaLeadEnergiaModal({ lead, podeEditar, onClose, onUpd
             </section>
 
             {/* Documentos */}
-            <section className="rounded-2xl border p-5 space-y-4" style={{ backgroundColor: p.surface, borderColor: p.border }}>
+            <section className="energy-crm-surface rounded-2xl border p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: p.okBg, color: p.ok }}><FileText className="w-4 h-4" /></div>

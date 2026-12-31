@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Aplicar vidro discreto no CRM Energy ADM/parceiro: quadro, cards, dossiê, chat interno e janelas secundárias
+- [x] Conferir componentes reais com dados fictícios no computador/celular, temas claro/escuro, sobreposição e isolamento do chat do cliente; 245 testes passaram
+- [ ] Conferir o acabamento dentro de sessões reais ADM/parceiro — sem sessão Firebase disponível
+
 - [x] Criar link do cliente no mesmo Chat Operacional: e-mail, ficha, documentos pendentes e seleção da proposta
 - [x] E-mail obrigatório em novo lead e botão Link do cliente/Nota interna nos painéis ADM e parceiro
 - [x] Finalizar proteções de concorrência, 245 testes, navegador desktop/mobile com dados simulados e entrega das regras completas + guia

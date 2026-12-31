@@ -69,7 +69,7 @@ export function LeadEnergiaCardCompacto({ lead, novidade, followup, onOpen, what
       tabIndex={0}
       onClick={onOpen}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
-      className="relative bg-white border border-slate-200 rounded-xl p-3 xl:p-2.5 space-y-2 min-w-0 cursor-pointer hover:border-emerald-400 hover:shadow-md transition-all focus:outline-none focus:ring-2 focus:ring-emerald-400/40"
+      className="energy-crm-lead relative border rounded-xl p-3 xl:p-2.5 space-y-2 min-w-0 cursor-pointer hover:border-emerald-400 hover:shadow-md transition-all focus:outline-none focus:ring-2 focus:ring-emerald-400/40"
     >
       {novidade && (
         <span className="absolute -top-1 -right-1 z-10 flex w-3 h-3" title="Novidade no Chat operacional" aria-label="Novidade no Chat operacional">
@@ -147,7 +147,7 @@ export function LeadEnergiaCardCompacto({ lead, novidade, followup, onOpen, what
   );
 }
 
-export function LeadEnergiaDetalheModal({ titulo, subtitulo = "PROSFEC Energy · Lead solar", onClose, children }: { titulo: string; subtitulo?: string; onClose: () => void; children: ReactNode }) {
+export function LeadEnergiaDetalheModal({ titulo, subtitulo = "PROSFEC Energy · Lead solar", visualCrm = false, onClose, children }: { titulo: string; subtitulo?: string; visualCrm?: boolean; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
@@ -158,15 +158,15 @@ export function LeadEnergiaDetalheModal({ titulo, subtitulo = "PROSFEC Energy ·
   if (typeof document === "undefined") return null;
   return createPortal(
     <div
-      className="fixed inset-0 z-[110] flex items-start sm:items-center justify-center overflow-y-auto p-3 sm:p-6"
-      style={{ backgroundColor: "rgba(4,29,22,0.6)", backdropFilter: "blur(4px)" }}
+      className={`${visualCrm ? "energy-crm-overlay" : ""} fixed inset-0 z-[110] flex items-start sm:items-center justify-center overflow-y-auto p-3 sm:p-6`}
+      style={visualCrm ? undefined : { backgroundColor: "rgba(4,29,22,0.6)", backdropFilter: "blur(4px)" }}
       role="dialog"
       aria-modal="true"
       aria-label={titulo}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="relative my-auto w-full max-w-5xl rounded-3xl overflow-hidden shadow-2xl ring-1 ring-black/5" style={{ backgroundColor: "#F4F7F5" }}>
-        <div className="relative flex items-center justify-between gap-3 px-5 sm:px-6 py-4" style={{ background: "linear-gradient(120deg, #062B20 0%, #0A3D2E 55%, #0F5A42 100%)" }}>
+      <div className={`${visualCrm ? "energy-crm-modal" : ""} relative my-auto w-full max-w-5xl rounded-3xl overflow-hidden shadow-2xl ring-1 ring-black/5`} style={visualCrm ? undefined : { backgroundColor: "#F4F7F5" }}>
+        <div className={`${visualCrm ? "energy-crm-modal-head" : ""} relative flex items-center justify-between gap-3 px-5 sm:px-6 py-4`} style={visualCrm ? undefined : { background: "linear-gradient(120deg, #062B20 0%, #0A3D2E 55%, #0F5A42 100%)" }}>
           <div className="flex items-center gap-3 min-w-0">
             <span className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0" style={{ backgroundColor: "rgba(183,243,74,0.14)", color: "#B7F34A" }}>
               <Zap className="w-5 h-5 fill-current" />

@@ -56,14 +56,14 @@ export function ModalMigrarLeadEnergia({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-4"
+      className="energy-crm-overlay fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-4"
       onClick={() => !salvando && onClose()}
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-migrar-energia-titulo"
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+        className="energy-crm-modal energy-crm-form-modal w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-100 bg-slate-50">

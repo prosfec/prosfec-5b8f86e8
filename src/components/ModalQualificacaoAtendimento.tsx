@@ -76,8 +76,8 @@ export default function ModalQualificacaoAtendimento({ place, salvando, onCancel
   const Erro = ({ k }: { k: string }) => (erros[k] ? <p className="mt-1 text-[11px] font-semibold text-red-600 dark:text-red-400">{erros[k]}</p> : null);
 
   return createPortal(
-    <div className="fixed inset-0 z-[140] flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4" onClick={() => !salvando && onCancel()}>
-      <div onClick={(e) => e.stopPropagation()} className="w-full sm:max-w-lg max-h-[92vh] flex flex-col bg-[#ffffff] dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+    <div className="energy-crm-overlay fixed inset-0 z-[140] flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4" onClick={() => !salvando && onCancel()}>
+      <div onClick={(e) => e.stopPropagation()} className="energy-crm-modal energy-crm-form-modal w-full sm:max-w-lg max-h-[92vh] flex flex-col bg-[#ffffff] dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
         <div className="bg-gradient-to-r from-[#0A3D2E] via-[#0D5C43] to-[#00A86B] px-5 py-4 text-white flex items-start gap-3">
           <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0"><Zap className="w-4 h-4 text-amber-300 fill-current" /></div>
           <div className="min-w-0 flex-1">

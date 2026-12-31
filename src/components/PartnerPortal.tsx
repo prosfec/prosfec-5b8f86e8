@@ -2159,7 +2159,7 @@ export default function PartnerPortal({
                           { key: "arquivado", label: "Cancelados", dot: "bg-slate-400" },
                         ];
                         return (
-                      <div className="space-y-5">
+                      <div className="energy-crm-workspace space-y-5">
                         <div className="flex items-end justify-between gap-3 flex-wrap">
                           <div>
                             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">Energia Solar</p>
@@ -2201,7 +2201,7 @@ export default function PartnerPortal({
                               { label: "Consumo Negociado", valor: `${consumoTotal.toLocaleString("pt-BR")}`, sufixo: "kWh/mês", legenda: "Contratos fechados", Icon: Zap, tone: "bg-amber-50 text-amber-600 ring-amber-100" },
                               { label: "Cancelados", valor: String(energiaByStatus.arquivado.length), legenda: "Sem adesão", Icon: XCircle, tone: "bg-rose-50 text-rose-600 ring-rose-100" },
                             ].map(item => (
-                              <div key={item.label} className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col gap-3 min-w-0">
+                              <div key={item.label} className="energy-crm-surface p-4 rounded-2xl border flex flex-col gap-3 min-w-0">
                                 <div className="flex items-center justify-between gap-2">
                                   <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider truncate">{item.label}</p>
                                   <span className={`w-8 h-8 rounded-xl ring-1 flex items-center justify-center shrink-0 ${item.tone}`}>
@@ -2233,11 +2233,11 @@ export default function PartnerPortal({
                             Nenhum lead de Energia Solar ainda. Use o botão <strong className="text-slate-800">⚡ Energia Solar</strong> no Painel de Oportunidade ou cadastre manualmente.
                           </div>
                         ) : (
-                          <div className="flex xl:grid xl:grid-cols-6 gap-3 xl:gap-2 items-start overflow-x-auto xl:overflow-visible snap-x snap-mandatory scroll-smooth pb-3 xl:pb-0 -mx-4 px-4 xl:mx-0 xl:px-0 overscroll-x-contain">
+                          <div className="energy-crm-board flex xl:grid xl:grid-cols-6 gap-3 xl:gap-2 items-start overflow-x-auto xl:overflow-visible snap-x snap-mandatory scroll-smooth pb-3 xl:pb-0 -mx-4 px-4 xl:mx-0 xl:px-0 overscroll-x-contain">
                             {COLS.map(col => {
                               const colLeads = energiaByStatus[col.key] || [];
                               return (
-                                <div key={col.key} className="w-[85vw] sm:w-[320px] xl:w-auto shrink-0 xl:shrink snap-start rounded-2xl bg-slate-50/80 border border-slate-200/80 flex flex-col min-w-0">
+                                <div key={col.key} className="energy-crm-column w-[85vw] sm:w-[320px] xl:w-auto shrink-0 xl:shrink snap-start rounded-2xl border flex flex-col min-w-0">
                                   <div className="flex items-center justify-between px-3 py-2.5 border-b border-slate-200">
                                     <span className="flex items-center gap-2 text-xs font-semibold text-slate-700">
                                       <span className={`w-2 h-2 rounded-full ${col.dot}`} />
@@ -2592,7 +2592,7 @@ export default function PartnerPortal({
                                     whatsappUrl={lead.telefone ? energiaWa : null}
                                   />
                                   {detalheEnergiaLeadId === lead.id && !fichaEnergiaLeadId && !activeCnpjModal && (
-                                    <LeadEnergiaDetalheModal titulo={lead.nomeEmpresa || "Lead"} onClose={() => setDetalheEnergiaLeadId(null)}>
+                                    <LeadEnergiaDetalheModal visualCrm titulo={lead.nomeEmpresa || "Lead"} onClose={() => setDetalheEnergiaLeadId(null)}>
                                       {cardCompleto}
                                     </LeadEnergiaDetalheModal>
                                   )}
