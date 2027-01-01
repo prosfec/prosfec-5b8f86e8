@@ -85,7 +85,7 @@ export function ModalMigrarLeadEnergia({
             onClick={onClose}
             disabled={salvando}
             aria-label="Fechar"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 disabled:opacity-40 cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -106,8 +106,8 @@ export function ModalMigrarLeadEnergia({
               </div>
             )}
             <div className="flex justify-between gap-2 pt-1.5 mt-1 border-t border-slate-200/80">
-              <span className="text-indigo-700 font-bold">Responsável atual:</span>
-              <span className="font-extrabold text-indigo-900 text-right truncate">
+              <span className="text-indigo-700 dark:text-indigo-300 font-bold">Responsável atual:</span>
+              <span className="font-extrabold text-indigo-900 dark:text-indigo-200 text-right truncate">
                 {semVinculo ? "Sem parceiro vinculado" : lead.parceiroNome || "Parceiro"}
               </span>
             </div>
@@ -156,12 +156,12 @@ export function ModalMigrarLeadEnergia({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-slate-100 bg-slate-50/70">
+        <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 dark:bg-slate-950">
           <button
             type="button"
             onClick={onClose}
             disabled={salvando}
-            className="px-4 py-2 text-xs font-bold text-slate-600 bg-slate-200/70 hover:bg-slate-200 rounded-xl disabled:opacity-40 cursor-pointer"
+            className="px-4 py-2 text-xs font-bold text-slate-600 bg-slate-200/70 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-xl disabled:opacity-40 cursor-pointer"
           >
             Cancelar
           </button>
