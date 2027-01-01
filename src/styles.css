@@ -2666,6 +2666,16 @@ select option {
 .dark .energy-crm-workspace :is(.energy-crm-lead, .energy-crm-surface, .energy-crm-column) { background: var(--energy-crm-surface); box-shadow: var(--energy-crm-shadow); border-color: var(--energy-crm-border); }
 .dark .energy-crm-workspace .energy-crm-column { background: var(--energy-crm-tray); }
 .dark .energy-crm-form-modal :is(.bg-white, .bg-slate-50, .bg-slate-100) { background-color: var(--energy-crm-field); border-color: var(--energy-crm-border); }
+/* No dossiê, fundos neutros claros acompanham o texto claro do tema escuro;
+   selos com cores semânticas continuam com seu fundo original. */
+.dark .energy-crm-modal .lead-dossie :is(.bg-white, .bg-slate-50, .bg-slate-100):is(.text-slate-900, .text-slate-800, .text-slate-700, .text-slate-600, .text-slate-500, .text-slate-400),
+.dark .energy-crm-modal .lead-dossie .bg-white\/90 {
+  background-color: var(--energy-crm-field);
+  border-color: var(--energy-crm-border);
+}
+.dark .energy-crm-modal .lead-dossie .bg-white\/90 :is(.hover\:bg-slate-50, .hover\:bg-slate-100):hover {
+  background-color: var(--energy-crm-field);
+}
 .dark :is(.energy-crm-workspace, .energy-crm-form-modal, .energy-crm-modal .lead-dossie) :is(input:not([type="checkbox"]):not([type="file"]), select, textarea) { background: var(--energy-crm-field) !important; color: var(--energy-crm-ink) !important; color-scheme: dark; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .energy-crm-lead:hover { transform: translateY(-2px); border-color: var(--energy-crm-action); box-shadow: var(--energy-crm-float); }
